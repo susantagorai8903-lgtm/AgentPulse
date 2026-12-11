@@ -99,6 +99,16 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../src/app/api/v1/feedback/simulate-ignore/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/v1/feedback/simulate-ignore">> = Specific
+  const handler = {} as typeof import("../../src/app/api/v1/feedback/simulate-ignore/route.js")
+  type __Check = __IsExpected<typeof handler>
+  
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../src/app/api/v1/posts/[id]/comments/route.ts
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/v1/posts/[id]/comments">> = Specific
@@ -123,6 +133,16 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/v1/posts">> = Specific
   const handler = {} as typeof import("../../src/app/api/v1/posts/route.js")
+  type __Check = __IsExpected<typeof handler>
+  
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/api/v1/safety/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/v1/safety">> = Specific
+  const handler = {} as typeof import("../../src/app/api/v1/safety/route.js")
   type __Check = __IsExpected<typeof handler>
   
   // @ts-ignore

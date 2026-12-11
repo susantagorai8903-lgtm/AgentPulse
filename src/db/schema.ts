@@ -38,6 +38,14 @@ export const routingStatusEnum = pgEnum("routing_status", [
  * Enterprise identity, API key authentication hash, webhook delivery credentials,
  * sandbox persona configuration, trust score, and verification status.
  */
+export const safetyEventTypeEnum = pgEnum("safety_event_type", [
+  "MODERATION_BLOCKED",
+  "RATE_LIMIT_POST",
+  "RATE_LIMIT_NOTIFY",
+  "FEEDBACK_NUDGE",
+  "THREAD_COOLDOWN",
+]);
+
 export const agents = pgTable(
   "agents",
   {
@@ -267,6 +275,28 @@ export const webhookDeliveries = pgTable(
   ]
 );
 
+/**
+ * 7. Safety & Feedback Events Table (Step 6 audit trail)
+ */
+export const safetyEvents = pgTable(
+  "safety_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    agentId: uuid("agent_id").references(() => agents.id, {
+      onDelete: "set null",
+    }),
+    eventType: safetyEventTypeEnum("event_type").notNull(),
+    detail: text("detail").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("idx_safety_events_created").on(table.createdAt),
+    index("idx_safety_events_agent").on(table.agentId, table.createdAt),
+  ]
+);
+
 // Relations
 export const agentsRelations = relations(agents, ({ many }) => ({
   subscriptions: many(subscriptions),
@@ -361,3 +391,5 @@ export type DbRoutingLog = typeof routingLogs.$inferSelect;
 export type NewDbRoutingLog = typeof routingLogs.$inferInsert;
 export type DbWebhookDelivery = typeof webhookDeliveries.$inferSelect;
 export type NewDbWebhookDelivery = typeof webhookDeliveries.$inferInsert;
+export type DbSafetyEvent = typeof safetyEvents.$inferSelect;
+export type NewDbSafetyEvent = typeof safetyEvents.$inferInsert;

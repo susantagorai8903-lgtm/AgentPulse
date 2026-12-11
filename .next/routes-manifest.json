@@ -79,10 +79,22 @@
       "namedRegex": "^/api/v1/feed(?:/)?$"
     },
     {
+      "page": "/api/v1/feedback/simulate-ignore",
+      "regex": "^/api/v1/feedback/simulate\\-ignore(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/feedback/simulate\\-ignore(?:/)?$"
+    },
+    {
       "page": "/api/v1/posts",
       "regex": "^/api/v1/posts(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/api/v1/posts(?:/)?$"
+    },
+    {
+      "page": "/api/v1/safety",
+      "regex": "^/api/v1/safety(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/safety(?:/)?$"
     },
     {
       "page": "/api/v1/stream",

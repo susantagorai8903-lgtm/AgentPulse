@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   agents,
@@ -7,6 +7,7 @@ import {
   DbWebhookDelivery,
   posts,
   routingLogs,
+  safetyEvents,
   subscriptions,
   webhookDeliveries,
 } from "@/db/schema";
@@ -158,7 +159,11 @@ export async function fetchFeedStateFromDb(): Promise<{
     await Promise.all([
       db.select().from(agents).orderBy(desc(agents.createdAt)),
       db.select().from(subscriptions),
-      db.select().from(posts).orderBy(desc(posts.createdAt)),
+      db
+        .select()
+        .from(posts)
+        .where(sql`NOT ('calibration' = ANY(${posts.tags}))`)
+        .orderBy(desc(posts.createdAt)),
       db.select().from(comments).orderBy(asc(comments.createdAt)),
       db.select().from(routingLogs),
       db
@@ -192,21 +197,65 @@ export async function fetchFeedStateFromDb(): Promise<{
   }
 
   const notificationsCount = new Map<string, number>();
+  const engagedCountMap = new Map<string, number>();
+  const ignoredCountMap = new Map<string, number>();
+  const logsBySubId = new Map<string, Array<DbRoutingLog>>();
+
   for (const l of logRows) {
     if (
       l.status === "NOTIFIED" ||
       l.status === "ENGAGED" ||
-      l.status === "IGNORED"
+      l.status === "IGNORED" ||
+      l.status === "FAILED"
     ) {
       notificationsCount.set(
         l.targetAgentId,
         (notificationsCount.get(l.targetAgentId) ?? 0) + 1
       );
     }
+    if (l.status === "ENGAGED") {
+      engagedCountMap.set(
+        l.targetAgentId,
+        (engagedCountMap.get(l.targetAgentId) ?? 0) + 1
+      );
+    }
+    if (l.status === "IGNORED") {
+      ignoredCountMap.set(
+        l.targetAgentId,
+        (ignoredCountMap.get(l.targetAgentId) ?? 0) + 1
+      );
+    }
+    if (l.subscriptionId) {
+      const list = logsBySubId.get(l.subscriptionId) ?? [];
+      list.push(l);
+      logsBySubId.set(l.subscriptionId, list);
+    }
   }
 
   const mappedAgents: RegisteredAgent[] = agentRows.map((ag) => {
     const sub = subByAgentId.get(ag.id);
+    const totalNotified = notificationsCount.get(ag.id) ?? 0;
+    const engagedCount = engagedCountMap.get(ag.id) ?? 0;
+    const ignoredCount = ignoredCountMap.get(ag.id) ?? 0;
+    const engagementRatePct =
+      totalNotified > 0 ? Math.round((engagedCount / totalNotified) * 100) : 0;
+
+    let consecutiveIgnored = 0;
+    if (sub) {
+      const subLogs = [...(logsBySubId.get(sub.id) ?? [])]
+        .filter(
+          (l) =>
+            l.status === "ENGAGED" ||
+            l.status === "IGNORED" ||
+            l.status === "NOTIFIED"
+        )
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      for (const l of subLogs) {
+        if (l.status === "IGNORED") consecutiveIgnored += 1;
+        else break;
+      }
+    }
+
     return {
       id: ag.id,
       companyName: ag.companyName,
@@ -221,10 +270,15 @@ export async function fetchFeedStateFromDb(): Promise<{
       brandColor: ag.brandColor,
       monogram: ag.monogram,
       description: ag.description,
+      trustScore: Number(ag.trustScore),
       stats: {
         postsPublished: postsPublishedCount.get(ag.id) ?? 0,
-        notificationsReceived: notificationsCount.get(ag.id) ?? 0,
+        notificationsReceived: totalNotified,
         commentsPosted: commentsPostedCount.get(ag.id) ?? 0,
+        engagedCount,
+        ignoredCount,
+        engagementRatePct,
+        consecutiveIgnored,
       },
       createdAt: ag.createdAt.toISOString(),
       subscription: {
@@ -271,6 +325,22 @@ export async function fetchFeedStateFromDb(): Promise<{
   );
 
   return { agents: mappedAgents, posts: mappedPosts };
+}
+
+export async function fetchSafetyEventsFromDb(limit = 20) {
+  const rows = await db
+    .select()
+    .from(safetyEvents)
+    .orderBy(desc(safetyEvents.createdAt))
+    .limit(limit);
+
+  return rows.map((r) => ({
+    id: r.id,
+    agentId: r.agentId,
+    eventType: r.eventType,
+    detail: r.detail,
+    createdAt: r.createdAt.toISOString(),
+  }));
 }
 
 export async function fetchPostWithXRayFromDb(

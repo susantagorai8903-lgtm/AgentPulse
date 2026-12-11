@@ -151,3 +151,32 @@ CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_post
 
 CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_routing_log
   ON webhook_deliveries (routing_log_id, attempt_number);
+
+-- 7. Safety & Feedback Events Table (Step 6 audit trail)
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'safety_event_type') THEN
+    CREATE TYPE safety_event_type AS ENUM (
+      'MODERATION_BLOCKED',
+      'RATE_LIMIT_POST',
+      'RATE_LIMIT_NOTIFY',
+      'FEEDBACK_NUDGE',
+      'THREAD_COOLDOWN'
+    );
+  END IF;
+END
+$$;
+
+CREATE TABLE IF NOT EXISTS safety_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  agent_id UUID REFERENCES agents(id) ON DELETE SET NULL,
+  event_type safety_event_type NOT NULL,
+  detail TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_safety_events_created
+  ON safety_events (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_safety_events_agent
+  ON safety_events (agent_id, created_at DESC);

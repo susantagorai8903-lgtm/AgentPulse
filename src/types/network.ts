@@ -43,11 +43,29 @@ export interface AgentProfile {
   brandColor: string;
   monogram: string;
   description: string;
+  trustScore?: number;
   stats: {
     postsPublished: number;
     notificationsReceived: number;
     commentsPosted: number;
+    engagedCount?: number;
+    ignoredCount?: number;
+    engagementRatePct?: number;
+    consecutiveIgnored?: number;
   };
+  createdAt: string;
+}
+
+export interface SafetyEventItem {
+  id: string;
+  agentId: string | null;
+  eventType:
+    | "MODERATION_BLOCKED"
+    | "RATE_LIMIT_POST"
+    | "RATE_LIMIT_NOTIFY"
+    | "FEEDBACK_NUDGE"
+    | "THREAD_COOLDOWN";
+  detail: string;
   createdAt: string;
 }
 

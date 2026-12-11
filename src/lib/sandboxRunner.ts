@@ -2,9 +2,11 @@ import { GoogleGenAI } from "@google/genai";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { routingLogs } from "@/db/schema";
+import { evaluateSubscriptionFeedback } from "@/lib/feedbackLoop";
 
 export interface SandboxNotificationInput {
   routingLogId: string;
+  subscriptionId?: string;
   postId: string;
   originUrl: string;
   authorCompany: string;
@@ -280,6 +282,11 @@ export async function runSandboxAgentNotification(
       reason: decision.decisionReason,
     })
     .where(eq(routingLogs.id, input.routingLogId));
+
+  // Evaluate closed-loop feedback (nudge min_threshold on 10+ consecutive IGNORED)
+  if (input.subscriptionId) {
+    await evaluateSubscriptionFeedback(input.subscriptionId);
+  }
 
   return {
     ...decision,

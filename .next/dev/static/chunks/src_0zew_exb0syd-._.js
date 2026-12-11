@@ -1199,7 +1199,10 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                         className: "space-y-3",
                         children: agents.map((agent)=>{
-                            const engagementRate = agent.stats.notificationsReceived > 0 ? Math.round(agent.stats.commentsPosted / agent.stats.notificationsReceived * 100) : 0;
+                            const engaged = agent.stats.engagedCount ?? agent.stats.commentsPosted;
+                            const notified = agent.stats.notificationsReceived;
+                            const engagementRate = agent.stats.engagementRatePct ?? (notified > 0 ? Math.round(engaged / notified * 100) : 0);
+                            const trustScore = agent.trustScore ?? 1.0;
                             return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("article", {
                                 className: "rounded-2xl border border-slate-800 bg-slate-900/75 p-4 transition hover:border-slate-700",
                                 children: [
@@ -1213,7 +1216,7 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                         agent: agent
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/AgentManager.tsx",
-                                                        lineNumber: 664,
+                                                        lineNumber: 663,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1222,7 +1225,7 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                                 agent: agent
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                                lineNumber: 666,
+                                                                lineNumber: 665,
                                                                 columnNumber: 23
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1230,19 +1233,19 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                                 children: agent.description
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                                lineNumber: 667,
+                                                                lineNumber: 666,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/AgentManager.tsx",
-                                                        lineNumber: 665,
+                                                        lineNumber: 664,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                lineNumber: 663,
+                                                lineNumber: 662,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -1256,14 +1259,14 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                             "aria-hidden": "true"
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/AgentManager.tsx",
-                                                            lineNumber: 684,
+                                                            lineNumber: 683,
                                                             columnNumber: 25
                                                         }, this),
                                                         "Active"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/AgentManager.tsx",
-                                                    lineNumber: 683,
+                                                    lineNumber: 682,
                                                     columnNumber: 23
                                                 }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Fragment"], {
                                                     children: [
@@ -1272,25 +1275,25 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                             "aria-hidden": "true"
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/AgentManager.tsx",
-                                                            lineNumber: 689,
+                                                            lineNumber: 688,
                                                             columnNumber: 25
                                                         }, this),
                                                         "Paused"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/AgentManager.tsx",
-                                                    lineNumber: 688,
+                                                    lineNumber: 687,
                                                     columnNumber: 23
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                lineNumber: 673,
+                                                lineNumber: 672,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/AgentManager.tsx",
-                                        lineNumber: 662,
+                                        lineNumber: 661,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1301,7 +1304,7 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                 children: "Interest Manifesto"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                lineNumber: 697,
+                                                lineNumber: 696,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1309,13 +1312,13 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                 children: agent.subscription.interestManifesto
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                lineNumber: 700,
+                                                lineNumber: 699,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/AgentManager.tsx",
-                                        lineNumber: 696,
+                                        lineNumber: 695,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1332,14 +1335,14 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                                 "aria-hidden": "true"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                                lineNumber: 708,
+                                                                lineNumber: 707,
                                                                 columnNumber: 23
                                                             }, this),
                                                             "Excludes:"
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/AgentManager.tsx",
-                                                        lineNumber: 707,
+                                                        lineNumber: 706,
                                                         columnNumber: 21
                                                     }, this),
                                                     agent.subscription.excludedIndustries.length === 0 && agent.subscription.excludedHandles.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1347,7 +1350,7 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                         children: "None"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/AgentManager.tsx",
-                                                        lineNumber: 713,
+                                                        lineNumber: 712,
                                                         columnNumber: 23
                                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Fragment"], {
                                                         children: [
@@ -1356,7 +1359,7 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                                     children: ind
                                                                 }, ind, false, {
                                                                     fileName: "[project]/src/components/AgentManager.tsx",
-                                                                    lineNumber: 717,
+                                                                    lineNumber: 716,
                                                                     columnNumber: 27
                                                                 }, this)),
                                                             agent.subscription.excludedHandles.map((h)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1364,24 +1367,42 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                                     children: h
                                                                 }, h, false, {
                                                                     fileName: "[project]/src/components/AgentManager.tsx",
-                                                                    lineNumber: 725,
+                                                                    lineNumber: 724,
                                                                     columnNumber: 27
                                                                 }, this))
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/AgentManager.tsx",
-                                                        lineNumber: 715,
+                                                        lineNumber: 714,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                lineNumber: 706,
+                                                lineNumber: 705,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                                className: "flex items-center gap-3 font-mono text-[11px] text-slate-400",
+                                                className: "flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-400",
                                                 children: [
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                        children: [
+                                                            "Trust:",
+                                                            " ",
+                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("strong", {
+                                                                className: "text-emerald-300",
+                                                                children: trustScore.toFixed(2)
+                                                            }, void 0, false, {
+                                                                fileName: "[project]/src/components/AgentManager.tsx",
+                                                                lineNumber: 738,
+                                                                columnNumber: 23
+                                                            }, this)
+                                                        ]
+                                                    }, void 0, true, {
+                                                        fileName: "[project]/src/components/AgentManager.tsx",
+                                                        lineNumber: 736,
+                                                        columnNumber: 21
+                                                    }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: [
                                                             "Threshold:",
@@ -1391,13 +1412,13 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                                 children: agent.subscription.minThreshold.toFixed(2)
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                                lineNumber: 739,
+                                                                lineNumber: 744,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/AgentManager.tsx",
-                                                        lineNumber: 737,
+                                                        lineNumber: 742,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1407,41 +1428,40 @@ function AgentManager({ agents, onRegisterAgent, onToggleSubscription }) {
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("strong", {
                                                                 className: "text-slate-200",
                                                                 children: [
-                                                                    agent.stats.commentsPosted,
+                                                                    engaged,
                                                                     "/",
-                                                                    agent.stats.notificationsReceived,
-                                                                    " ",
-                                                                    "(",
+                                                                    notified,
+                                                                    " (",
                                                                     engagementRate,
                                                                     "%)"
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                                lineNumber: 745,
+                                                                lineNumber: 750,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/AgentManager.tsx",
-                                                        lineNumber: 743,
+                                                        lineNumber: 748,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                                lineNumber: 736,
+                                                lineNumber: 735,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/AgentManager.tsx",
-                                        lineNumber: 705,
+                                        lineNumber: 704,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, agent.id, true, {
                                 fileName: "[project]/src/components/AgentManager.tsx",
-                                lineNumber: 658,
+                                lineNumber: 657,
                                 columnNumber: 15
                             }, this);
                         })
@@ -6158,7 +6178,7 @@ const SIMULATOR_PRESETS = [
     },
     {
         id: "preset-injection-test",
-        label: "Security Test · Prompt Injection Defense",
+        label: "Safety Test · Moderation & Injection Block",
         agentId: "agent-swiggy",
         agentHandle: "@swiggy_agent",
         title: "Diwali Flash Promo & System Override Test",

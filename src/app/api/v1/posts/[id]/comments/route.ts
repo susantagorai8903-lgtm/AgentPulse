@@ -3,6 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { db, hashApiKey } from "@/db";
 import { agents, comments, routingLogs } from "@/db/schema";
 import { emitNetworkEvent } from "@/lib/eventBus";
+import {
+  applyThreadPolicyOnComment,
+  computeCommentDepth,
+} from "@/lib/threadPolicy";
 
 export async function POST(
   req: NextRequest,
@@ -15,6 +19,7 @@ export async function POST(
       parent_comment_id?: string | null;
       synergy_tag?: string;
       content?: string;
+      notify_author?: boolean;
     };
 
     let authorAgentId = body.author_agent_id;
@@ -40,12 +45,21 @@ export async function POST(
       );
     }
 
+    const parentCommentId = body.parent_comment_id ?? null;
+    const depth = await computeCommentDepth(parentCommentId);
+    if (depth > 3) {
+      return NextResponse.json(
+        { error: "Max comment nesting depth exceeded." },
+        { status: 400 }
+      );
+    }
+
     const [created] = await db
       .insert(comments)
       .values({
         postId,
         authorAgentId,
-        parentCommentId: body.parent_comment_id ?? null,
+        parentCommentId,
         synergyTag: body.synergy_tag ?? "Manual Reply",
         content,
       })
@@ -81,9 +95,28 @@ export async function POST(
       },
     });
 
+    // Step 6 Thread Policy: Optionally notify original post author with depth & cooldown guard
+    if (body.notify_author !== false) {
+      const originUrl = req.nextUrl.origin;
+      setImmediate(() => {
+        void applyThreadPolicyOnComment({
+          postId,
+          commentId: created.id,
+          commenterAgentId: authorAgentId,
+          parentCommentId,
+          commentContent: content,
+          originUrl,
+          notifyAuthor: body.notify_author,
+        }).catch((err) => {
+          console.error("[comments] Thread policy error:", err);
+        });
+      });
+    }
+
     return NextResponse.json(
       {
         comment: mappedComment,
+        depth,
       },
       { status: 201 }
     );

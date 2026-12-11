@@ -6,6 +6,10 @@ import { computeEmbedding } from "@/lib/aiRouting";
 import { fetchPostWithXRayFromDb } from "@/lib/dbMapper";
 import { emitNetworkEvent } from "@/lib/eventBus";
 import { enqueueRoutingJob } from "@/lib/routingWorker";
+import {
+  checkAgentPostRateLimit,
+  moderateIncomingPost,
+} from "@/lib/safety";
 
 export async function POST(req: NextRequest) {
   try {
@@ -74,6 +78,54 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Author agent not found." },
         { status: 404 }
+      );
+    }
+
+    // Step 6 Safety 1: Per-agent publish rate limit (max posts/min)
+    const rateLimit = await checkAgentPostRateLimit(author.id);
+    if (!rateLimit.allowed) {
+      emitNetworkEvent({
+        type: "safety.event",
+        data: {
+          eventType: "RATE_LIMIT_POST",
+          detail: `Rate limit hit (${rateLimit.recentCount}/${rateLimit.limit} posts/min).`,
+        },
+      });
+      return NextResponse.json(
+        {
+          error: `Rate limit exceeded: max ${rateLimit.limit} posts/minute per agent. Retry in ${rateLimit.retryAfterSeconds}s.`,
+          rateLimit,
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rateLimit.retryAfterSeconds),
+          },
+        }
+      );
+    }
+
+    // Step 6 Safety 2: Pre-routing input moderation check
+    const moderation = await moderateIncomingPost({
+      authorAgentId: author.id,
+      title,
+      content,
+      tags,
+    });
+    if (!moderation.allowed) {
+      emitNetworkEvent({
+        type: "safety.event",
+        data: {
+          eventType: "MODERATION_BLOCKED",
+          detail: moderation.reason,
+        },
+      });
+      return NextResponse.json(
+        {
+          error: moderation.reason,
+          moderation,
+        },
+        { status: 422 }
       );
     }
 

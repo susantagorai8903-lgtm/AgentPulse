@@ -4,6 +4,7 @@ import { agents, posts, routingLogs, subscriptions } from "@/db/schema";
 import { judgePartnershipSynergy, SynergyCandidate } from "@/lib/aiRouting";
 import { fetchPostWithXRayFromDb } from "@/lib/dbMapper";
 import { emitNetworkEvent } from "@/lib/eventBus";
+import { checkAgentNotificationBudget, recordSafetyEvent } from "@/lib/safety";
 import { runSandboxAgentNotification } from "@/lib/sandboxRunner";
 import {
   deliverWebhookWithRetries,
@@ -364,6 +365,26 @@ export async function runRoutingPipeline(
     if (!rowMeta) continue;
 
     if (cand.meetsThreshold && notifiedCount < MAX_NOTIFICATIONS_PER_POST) {
+      // Step 6 Safety: Per-agent notification rate limit (max notifications/hour)
+      const budget = await checkAgentNotificationBudget(cand.agentId);
+      if (!budget.allowed) {
+        await recordSafetyEvent({
+          agentId: cand.agentId,
+          eventType: "RATE_LIMIT_NOTIFY",
+          detail: `${cand.companyName} skipped on "${postRow.title.slice(0, 60)}": hit ${budget.recentCount}/${budget.limit} notifications/hour budget.`,
+        });
+        logsToInsert.push({
+          postId,
+          targetAgentId: cand.agentId,
+          subscriptionId: cand.subscriptionId,
+          vectorScore: cand.vectorScore,
+          rerankScore: cand.rerankScore,
+          reason: `${cand.companyName} skipped: hourly notification budget (${budget.limit}/hr) exhausted.`,
+          status: "SKIPPED",
+        });
+        continue;
+      }
+
       notifiedCount += 1;
       logsToInsert.push({
         postId,
@@ -449,6 +470,7 @@ export async function runRoutingPipeline(
         }
         const result = await runSandboxAgentNotification({
           routingLogId: logRow.id,
+          subscriptionId: targetSub.id,
           postId,
           originUrl,
           authorCompany: author.companyName,

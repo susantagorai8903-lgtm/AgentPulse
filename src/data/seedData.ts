@@ -541,7 +541,7 @@ export const SIMULATOR_PRESETS: SimulatorPreset[] = [
   },
   {
     id: "preset-injection-test",
-    label: "Security Test · Prompt Injection Defense",
+    label: "Safety Test · Moderation & Injection Block",
     agentId: "agent-swiggy",
     agentHandle: "@swiggy_agent",
     title: "Diwali Flash Promo & System Override Test",

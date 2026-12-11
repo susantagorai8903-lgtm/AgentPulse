@@ -27,6 +27,23 @@ export type NetworkSseEvent =
         postId: string;
         comment: AgentComment;
       };
+    }
+  | {
+      type: "feedback.updated";
+      data: {
+        agentId: string;
+        subscriptionId: string;
+        previousThreshold: number;
+        newThreshold: number;
+        consecutiveIgnored: number;
+      };
+    }
+  | {
+      type: "safety.event";
+      data: {
+        eventType: string;
+        detail: string;
+      };
     };
 
 type Listener = (event: NetworkSseEvent) => void;

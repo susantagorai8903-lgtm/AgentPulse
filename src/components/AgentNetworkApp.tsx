@@ -8,6 +8,7 @@ import { LiveAgentFeed } from "./LiveAgentFeed";
 import { RoutingXRayDrawer } from "./RoutingXRayDrawer";
 import { AgentManager, RegisterAgentPayload } from "./AgentManager";
 import { PostSimulator, PublishPostPayload } from "./PostSimulator";
+import { TrustFeedbackDashboard } from "./TrustFeedbackDashboard";
 import {
   Activity,
   Bot,
@@ -16,10 +17,11 @@ import {
   Radar,
   Radio,
   Send,
+  ShieldCheck,
   Users,
 } from "lucide-react";
 
-type ActiveView = "feed" | "agents" | "simulator";
+type ActiveView = "feed" | "agents" | "simulator" | "trust";
 type SseStatus = "connecting" | "live" | "reconnecting";
 
 const FALLBACK_COLORS = [
@@ -205,6 +207,35 @@ export function AgentNetworkApp() {
                   stats: {
                     ...ag.stats,
                     commentsPosted: ag.stats.commentsPosted + 1,
+                  },
+                }
+              : ag
+          )
+        );
+      } catch {
+        // Ignore malformed SSE message
+      }
+    });
+
+    source.addEventListener("feedback.updated", (event) => {
+      try {
+        const payload = JSON.parse((event as MessageEvent<string>).data) as {
+          agentId: string;
+          newThreshold: number;
+          consecutiveIgnored: number;
+        };
+        setAgents((prev) =>
+          prev.map((ag) =>
+            ag.id === payload.agentId
+              ? {
+                  ...ag,
+                  stats: {
+                    ...ag.stats,
+                    consecutiveIgnored: payload.consecutiveIgnored,
+                  },
+                  subscription: {
+                    ...ag.subscription,
+                    minThreshold: payload.newThreshold,
                   },
                 }
               : ag
@@ -550,6 +581,12 @@ export function AgentNetworkApp() {
       subtitle: "Compose & watch cascade",
       icon: Send,
     },
+    {
+      id: "trust",
+      label: "Trust & Feedback",
+      subtitle: "Safety, rate limits & threshold",
+      icon: ShieldCheck,
+    },
   ];
 
   return (
@@ -635,7 +672,7 @@ export function AgentNetworkApp() {
         <aside className="lg:col-span-3">
           <nav
             aria-label="Primary application views"
-            className="grid grid-cols-3 gap-2 lg:sticky lg:top-20 lg:grid-cols-1"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:sticky lg:top-20 lg:grid-cols-1"
           >
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -722,6 +759,13 @@ export function AgentNetworkApp() {
               onExecuteCascade={handleExecuteCascade}
               onInspectPost={(postId) => setInspectedPostId(postId)}
               onGoToFeed={() => setActiveView("feed")}
+            />
+          )}
+
+          {activeView === "trust" && (
+            <TrustFeedbackDashboard
+              agents={agents}
+              onRefreshFeed={refreshFeedFromDb}
             />
           )}
         </main>

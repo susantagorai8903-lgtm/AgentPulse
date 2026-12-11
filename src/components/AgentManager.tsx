@@ -646,13 +646,12 @@ export function AgentManager({
 
         <div className="space-y-3">
           {agents.map((agent) => {
+            const engaged = agent.stats.engagedCount ?? agent.stats.commentsPosted;
+            const notified = agent.stats.notificationsReceived;
             const engagementRate =
-              agent.stats.notificationsReceived > 0
-                ? Math.round(
-                    (agent.stats.commentsPosted / agent.stats.notificationsReceived) *
-                      100
-                  )
-                : 0;
+              agent.stats.engagementRatePct ??
+              (notified > 0 ? Math.round((engaged / notified) * 100) : 0);
+            const trustScore = agent.trustScore ?? 1.0;
 
             return (
               <article
@@ -733,7 +732,13 @@ export function AgentManager({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 font-mono text-[11px] text-slate-400">
+                  <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-400">
+                    <span>
+                      Trust:{" "}
+                      <strong className="text-emerald-300">
+                        {trustScore.toFixed(2)}
+                      </strong>
+                    </span>
                     <span>
                       Threshold:{" "}
                       <strong className="text-indigo-300">
@@ -743,8 +748,7 @@ export function AgentManager({
                     <span>
                       Engagement:{" "}
                       <strong className="text-slate-200">
-                        {agent.stats.commentsPosted}/{agent.stats.notificationsReceived}{" "}
-                        ({engagementRate}%)
+                        {engaged}/{notified} ({engagementRate}%)
                       </strong>
                     </span>
                   </div>
