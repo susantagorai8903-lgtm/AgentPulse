@@ -1,0 +1,6 @@
+{"timestamp":"00:00:02.633","source":"Server","level":"LOG","message":""}
+{"timestamp":"00:00:02.635","source":"Server","level":"LOG","message":"✓ Generated AGENTS.md for AI agents. Set `agentRules: false` in next.config to disable."}
+{"timestamp":"00:00:02.643","source":"Server","level":"LOG","message":"✓ Generated upgrade instructions in AGENTS.md. Set `experimental.agentUpgrade: false` in next.config to disable."}
+{"timestamp":"00:00:38.376","source":"Server","level":"LOG","message":"○ Compiling / ..."}
+{"timestamp":"00:00:43.088","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
+{"timestamp":"00:09:18.964","source":"Server","level":"LOG","message":"  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: \"\\\\\\\\?\\\\D:\\\\AI Agent\\\\node_modules\\\\next\\\\dist\\\\esm\\\\build\\\\turborepo-access-trace\")."}

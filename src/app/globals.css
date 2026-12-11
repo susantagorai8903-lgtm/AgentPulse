@@ -1,0 +1,216 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #090d16;
+  --bg-surface: #111827;
+  --bg-elevated: #172033;
+  --border-subtle: #1f2a40;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --accent: #6366f1;
+}
+
+html {
+  color-scheme: dark;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+body {
+  min-height: 100dvh;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+}
+
+/* Accessible visually-hidden utility */
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+/* Native <dialog> modal drawer rules (modern-web-guidance: dialog) */
+dialog.xray-drawer {
+  inset: 0;
+  inset-inline-start: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: min(760px, 94dvw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  background: #0d1321;
+  color: var(--text-primary);
+  border-inline-start: 1px solid #26324b;
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.65);
+}
+
+dialog.xray-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  animation: drawer-slide-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.xray-drawer[open] {
+    animation: none;
+  }
+}
+
+@keyframes drawer-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* MANDATORY: prevent page scroll chaining behind modal dialog */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(2, 6, 23, 0.74);
+  backdrop-filter: blur(4px);
+}
+
+/* Forms baseline (modern-web-guidance: forms) */
+.pulse-input,
+.pulse-select,
+.pulse-textarea {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  min-height: 48px;
+  box-sizing: border-box;
+}
+
+.pulse-input:focus-visible,
+.pulse-select:focus-visible,
+.pulse-textarea:focus-visible,
+button:focus-visible,
+[tabindex="0"]:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
+}
+
+/* Non-intrusive validation styling only after user interaction */
+.pulse-input:user-invalid,
+.pulse-select:user-invalid,
+.pulse-textarea:user-invalid,
+.pulse-input[aria-invalid="true"],
+.pulse-select[aria-invalid="true"],
+.pulse-textarea[aria-invalid="true"] {
+  border-color: #f87171;
+}
+
+/* Accessible Tabs indicator using border pseudo-element (WCAG 1.4.1) */
+[role="tab"] {
+  position: relative;
+}
+
+[role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid #818cf8;
+}
+
+/* Responsive Data Table inside X-Ray Drawer (modern-web-guidance: responsive-table) */
+.xray-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border: 1px solid #1f2a40;
+  border-radius: 0.75rem;
+  background: #0b101b;
+}
+
+.xray-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.xray-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: #131c2e;
+}
+
+.xray-table th,
+.xray-table td {
+  padding: 0.75rem 0.875rem;
+  border-block-end: 1px solid #1c263b;
+  vertical-align: top;
+}
+
+.xray-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #0e1524;
+  font-weight: 600;
+}
+
+@container (width < 580px) {
+  .xray-table,
+  .xray-table thead,
+  .xray-table tbody,
+  .xray-table tr,
+  .xray-table th,
+  .xray-table td {
+    display: block;
+  }
+
+  .xray-table thead {
+    display: none;
+  }
+
+  .xray-table tr {
+    margin-block-end: 0.875rem;
+    border: 1px solid #1f2a40;
+    border-radius: 0.625rem;
+    background: #101726;
+    overflow: hidden;
+  }
+
+  .xray-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: #172033;
+    border-block-end: 1px solid #25334d;
+  }
+
+  .xray-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-block-end: 1px solid #192234;
+  }
+
+  .xray-table td::before {
+    content: attr(data-label) ": ";
+    color: #94a3b8;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+}
