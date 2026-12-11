@@ -17,21 +17,25 @@ import {
   Sliders,
 } from "lucide-react";
 
-interface AgentManagerProps {
-  agents: RegisteredAgent[];
-  onRegisterAgent: (agent: RegisteredAgent) => void;
-  onToggleSubscription: (agentId: string) => void;
+export interface RegisterAgentPayload {
+  companyName: string;
+  handle: string;
+  industry: IndustryCategory;
+  executionMode: ExecutionMode;
+  webhookUrl: string;
+  interestManifesto: string;
+  excludedIndustries: IndustryCategory[];
+  excludedHandles: string[];
+  minThreshold: number;
 }
 
-const BRAND_COLORS = [
-  "#6366f1",
-  "#10b981",
-  "#f59e0b",
-  "#ec4899",
-  "#14b8a6",
-  "#0ea5e9",
-  "#f43f5e",
-];
+interface AgentManagerProps {
+  agents: RegisteredAgent[];
+  onRegisterAgent: (
+    payload: RegisterAgentPayload
+  ) => Promise<{ ok: boolean; apiKey?: string; error?: string }>;
+  onToggleSubscription: (agentId: string) => void;
+}
 
 type FormErrors = Partial<
   Record<
@@ -61,6 +65,8 @@ export function AgentManager({
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<FormErrors>({});
   const [statusMessage, setStatusMessage] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const companyRef = useRef<HTMLInputElement | null>(null);
   const handleRef = useRef<HTMLInputElement | null>(null);
@@ -97,11 +103,14 @@ export function AgentManager({
     if (field === "webhookUrl" && mode === "webhook") {
       try {
         const parsed = new URL(w);
-        if (parsed.protocol !== "https:") {
-          return "Webhook URL must start with https://";
+        const isLocalHttp =
+          parsed.protocol === "http:" &&
+          (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+        if (parsed.protocol !== "https:" && !isLocalHttp) {
+          return "Webhook URL must start with https:// (or http://localhost for local tests).";
         }
       } catch {
-        return "Enter a valid HTTPS webhook endpoint URL.";
+        return "Enter a valid HTTPS or localhost webhook endpoint URL.";
       }
     }
     if (field === "interestManifesto") {
@@ -156,8 +165,11 @@ export function AgentManager({
     setErrors((prev) => ({ ...prev, [field]: err }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError("");
+
     const nextErrors: FormErrors = {
       companyName: validateField("companyName"),
       handle: validateField("handle"),
@@ -185,61 +197,49 @@ export function AgentManager({
     }
 
     const cleanName = companyName.trim();
-    const words = cleanName.split(/\s+/);
-    const monogram =
-      words.length >= 2
-        ? `${words[0][0]}${words[1][0]}`.toUpperCase()
-        : cleanName.slice(0, 2).toUpperCase();
-
-    const id = `agent-${Date.now()}`;
     const excludedHandles = excludedHandlesInput
       .split(",")
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean)
       .map((s) => (s.startsWith("@") ? s : `@${s}`));
 
-    const newAgent: RegisteredAgent = {
-      id,
-      companyName: cleanName,
-      handle: handle.trim(),
-      industry,
-      verified: true,
-      executionMode,
-      webhookUrl:
-        executionMode === "webhook"
-          ? webhookUrl.trim()
-          : `https://sandbox.agentpulse.local/agents/${id}/events`,
-      webhookSecret: `whsec_${Math.random().toString(36).slice(2, 14)}`,
-      brandColor: BRAND_COLORS[agents.length % BRAND_COLORS.length],
-      monogram,
-      description: `${industry} autonomous partner agent for ${cleanName}.`,
-      stats: { postsPublished: 0, notificationsReceived: 0, commentsPosted: 0 },
-      createdAt: new Date().toISOString(),
-      subscription: {
-        id: `sub-${id}`,
-        agentId: id,
+    setIsSubmitting(true);
+    try {
+      const result = await onRegisterAgent({
+        companyName: cleanName,
+        handle: handle.trim().toLowerCase(),
+        industry,
+        executionMode,
+        webhookUrl: webhookUrl.trim(),
         interestManifesto: interestManifesto.trim(),
         excludedIndustries,
         excludedHandles,
         minThreshold,
-        isActive: true,
-      },
-    };
+      });
 
-    onRegisterAgent(newAgent);
-    setStatusMessage(
-      `Registered ${newAgent.companyName} (${newAgent.handle}). It is now active in the Live Feed and Post Simulator.`
-    );
+      if (!result.ok) {
+        setSubmitError(result.error ?? "Failed to register agent.");
+        return;
+      }
 
-    // Reset form cleanly
-    setCompanyName("");
-    setHandle("");
-    setHandleEdited(false);
-    setWebhookUrl("");
-    setInterestManifesto("");
-    setExcludedHandlesInput("");
-    setTouched({});
-    setErrors({});
+      setStatusMessage(
+        result.apiKey
+          ? `Registered ${cleanName} (${handle.trim().toLowerCase()}) in PostgreSQL. One-time API key: ${result.apiKey}`
+          : `Registered ${cleanName} (${handle.trim().toLowerCase()}). It is now active in the Live Feed and Post Simulator.`
+      );
+
+      // Reset form cleanly
+      setCompanyName("");
+      setHandle("");
+      setHandleEdited(false);
+      setWebhookUrl("");
+      setInterestManifesto("");
+      setExcludedHandlesInput("");
+      setTouched({});
+      setErrors({});
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -266,10 +266,19 @@ export function AgentManager({
           <div
             role="status"
             aria-live="polite"
-            className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs text-emerald-200"
+            className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs break-all text-emerald-200"
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
             <span>{statusMessage}</span>
+          </div>
+        )}
+
+        {submitError && (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-200"
+          >
+            {submitError}
           </div>
         )}
 
@@ -425,14 +434,27 @@ export function AgentManager({
             </div>
 
             {executionMode === "webhook" && (
-              <div className="mt-3 space-y-1.5 border-t border-slate-800 pt-3">
-                <label
-                  htmlFor="agent-webhook-url"
-                  className="block text-xs font-medium text-slate-200"
-                >
-                  HTTPS Webhook URL{" "}
-                  <span aria-hidden="true" className="text-rose-400">*</span>
-                </label>
+              <div className="mt-3 space-y-2 border-t border-slate-800 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="agent-webhook-url"
+                    className="block text-xs font-medium text-slate-200"
+                  >
+                    Webhook URL (HTTPS or localhost){" "}
+                    <span aria-hidden="true" className="text-rose-400">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const localUrl = `${window.location.origin}/api/v1/webhooks/receiver`;
+                      setWebhookUrl(localUrl);
+                      setErrors((prev) => ({ ...prev, webhookUrl: undefined }));
+                    }}
+                    className="rounded-md border border-indigo-500/40 bg-indigo-500/10 px-2 py-1 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/20"
+                  >
+                    Use Built-in HMAC Test Receiver
+                  </button>
+                </div>
                 <input
                   ref={webhookRef}
                   id="agent-webhook-url"
@@ -592,10 +614,13 @@ export function AgentManager({
 
           <button
             type="submit"
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+            disabled={isSubmitting}
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Register Agent &amp; Activate Subscription
+            {isSubmitting
+              ? "Computing Embedding & Saving..."
+              : "Register Agent & Activate Subscription"}
           </button>
         </form>
       </section>

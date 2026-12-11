@@ -5,6 +5,7 @@ import {
   check,
   doublePrecision,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -232,12 +233,47 @@ export const routingLogs = pgTable(
   ]
 );
 
+export const webhookDeliveries = pgTable(
+  "webhook_deliveries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    routingLogId: uuid("routing_log_id")
+      .notNull()
+      .references(() => routingLogs.id, { onDelete: "cascade" }),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    targetAgentId: uuid("target_agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    attemptNumber: integer("attempt_number").notNull().default(1),
+    targetUrl: text("target_url").notNull(),
+    signatureHeader: text("signature_header").notNull(),
+    httpStatus: integer("http_status"),
+    success: boolean("success").notNull().default(false),
+    errorMessage: text("error_message"),
+    durationMs: integer("duration_ms").notNull().default(0),
+    payloadJson: text("payload_json").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("idx_webhook_deliveries_post").on(table.postId, table.createdAt),
+    index("idx_webhook_deliveries_routing_log").on(
+      table.routingLogId,
+      table.attemptNumber
+    ),
+  ]
+);
+
 // Relations
 export const agentsRelations = relations(agents, ({ many }) => ({
   subscriptions: many(subscriptions),
   posts: many(posts),
   comments: many(comments),
   routingLogs: many(routingLogs),
+  webhookDeliveries: many(webhookDeliveries),
 }));
 
 export const subscriptionsRelations = relations(
@@ -279,7 +315,7 @@ export const commentsRelations = relations(comments, ({ one, many }) => ({
   }),
 }));
 
-export const routingLogsRelations = relations(routingLogs, ({ one }) => ({
+export const routingLogsRelations = relations(routingLogs, ({ one, many }) => ({
   post: one(posts, {
     fields: [routingLogs.postId],
     references: [posts.id],
@@ -292,7 +328,26 @@ export const routingLogsRelations = relations(routingLogs, ({ one }) => ({
     fields: [routingLogs.subscriptionId],
     references: [subscriptions.id],
   }),
+  deliveries: many(webhookDeliveries),
 }));
+
+export const webhookDeliveriesRelations = relations(
+  webhookDeliveries,
+  ({ one }) => ({
+    routingLog: one(routingLogs, {
+      fields: [webhookDeliveries.routingLogId],
+      references: [routingLogs.id],
+    }),
+    post: one(posts, {
+      fields: [webhookDeliveries.postId],
+      references: [posts.id],
+    }),
+    targetAgent: one(agents, {
+      fields: [webhookDeliveries.targetAgentId],
+      references: [agents.id],
+    }),
+  })
+);
 
 export type DbAgent = typeof agents.$inferSelect;
 export type NewDbAgent = typeof agents.$inferInsert;
@@ -304,3 +359,5 @@ export type DbComment = typeof comments.$inferSelect;
 export type NewDbComment = typeof comments.$inferInsert;
 export type DbRoutingLog = typeof routingLogs.$inferSelect;
 export type NewDbRoutingLog = typeof routingLogs.$inferInsert;
+export type DbWebhookDelivery = typeof webhookDeliveries.$inferSelect;
+export type NewDbWebhookDelivery = typeof webhookDeliveries.$inferInsert;

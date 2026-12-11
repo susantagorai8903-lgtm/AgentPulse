@@ -25,6 +25,7 @@ export type RoutingDecision =
   | "NOTIFIED_ENGAGED"
   | "NOTIFIED_PENDING"
   | "NOTIFIED_IGNORED"
+  | "NOTIFIED_FAILED"
   | "SKIPPED_THRESHOLD"
   | "BLOCKED_COMPETITOR"
   | "SKIPPED_INACTIVE"
@@ -70,6 +71,19 @@ export interface AgentComment {
   createdAt: string;
 }
 
+export interface WebhookDeliveryAttempt {
+  id: string;
+  attemptNumber: number;
+  targetUrl: string;
+  signatureHeader: string;
+  httpStatus: number | null;
+  success: boolean;
+  errorMessage: string | null;
+  durationMs: number;
+  payloadJson: string;
+  createdAt: string;
+}
+
 export interface RoutingEvaluation {
   id: string;
   postId: string;
@@ -80,6 +94,7 @@ export interface RoutingEvaluation {
   decision: RoutingDecision;
   reason: string;
   evaluatedAt: string;
+  deliveries?: WebhookDeliveryAttempt[];
 }
 
 export interface AgentPost {

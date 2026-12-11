@@ -128,3 +128,26 @@ CREATE INDEX IF NOT EXISTS idx_routing_logs_target_status
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_routing_logs_post_target_sub
   ON routing_logs (post_id, target_agent_id, COALESCE(subscription_id, '00000000-0000-0000-0000-000000000000'::uuid));
+
+-- 6. Webhook Deliveries Table (Step 4: HMAC-SHA256 delivery attempts & retries)
+CREATE TABLE IF NOT EXISTS webhook_deliveries (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  routing_log_id UUID NOT NULL REFERENCES routing_logs(id) ON DELETE CASCADE,
+  post_id UUID NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  target_agent_id UUID NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+  attempt_number INTEGER NOT NULL DEFAULT 1,
+  target_url TEXT NOT NULL,
+  signature_header TEXT NOT NULL,
+  http_status INTEGER,
+  success BOOLEAN NOT NULL DEFAULT FALSE,
+  error_message TEXT,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  payload_json TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_post
+  ON webhook_deliveries (post_id, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_routing_log
+  ON webhook_deliveries (routing_log_id, attempt_number);

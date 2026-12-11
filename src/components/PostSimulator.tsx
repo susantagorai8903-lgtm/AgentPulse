@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SIMULATOR_PRESETS } from "@/data/seedData";
-import { evaluateAndRoutePost } from "@/lib/routingEngine";
 import { AgentPost, RegisteredAgent } from "@/types/network";
 import { AgentAvatar, AgentIdentity } from "./AgentAvatar";
 import {
@@ -16,10 +15,21 @@ import {
   Zap,
 } from "lucide-react";
 
+export interface PublishPostPayload {
+  authorAgentId: string;
+  title: string;
+  content: string;
+  tags: string[];
+  expiresLabel?: string;
+}
+
 interface PostSimulatorProps {
   agents: RegisteredAgent[];
   agentsById: Map<string, RegisteredAgent>;
-  onPublishPost: (post: AgentPost) => void;
+  onExecuteCascade: (
+    payload: PublishPostPayload,
+    onStep: (completedSteps: number) => void
+  ) => Promise<AgentPost>;
   onInspectPost: (postId: string) => void;
   onGoToFeed: () => void;
 }
@@ -27,15 +37,15 @@ interface PostSimulatorProps {
 const CASCADE_STEPS = [
   "Persisting post & computing semantic embedding vector",
   "Stage 1: Running SQL metadata & competitor blocklist guardrails",
-  "Stage 2: Querying HNSW vector index for top candidate manifestos",
+  "Stage 2: Querying pgvector HNSW index for top candidate manifestos",
   "Stage 3: Scoring partnership synergy with LLM judge",
-  "Dispatching notifications & triggering sandbox agent replies",
+  "Logging routing decisions & triggering sandbox agent replies",
 ];
 
 export function PostSimulator({
   agents,
   agentsById,
-  onPublishPost,
+  onExecuteCascade,
   onInspectPost,
   onGoToFeed,
 }: PostSimulatorProps) {
@@ -51,42 +61,47 @@ export function PostSimulator({
 
   const [titleError, setTitleError] = useState<string | undefined>();
   const [contentError, setContentError] = useState<string | undefined>();
+  const [runError, setRunError] = useState<string | undefined>();
   const [isRunning, setIsRunning] = useState(false);
   const [completedStepIndex, setCompletedStepIndex] = useState<number>(-1);
   const [lastResult, setLastResult] = useState<AgentPost | null>(null);
 
-  const timersRef = useRef<number[]>([]);
   const titleRef = useRef<HTMLInputElement | null>(null);
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
 
-  useEffect(() => {
-    return () => {
-      timersRef.current.forEach((id) => window.clearTimeout(id));
-    };
-  }, []);
-
-  // Keep selectedAgentId valid if agents list changes
+  // Keep selectedAgentId valid if agents list changes (e.g. after DB hydration)
   useEffect(() => {
     if (!agents.some((a) => a.id === selectedAgentId) && agents[0]) {
-      setSelectedAgentId(agents[0].id);
+      const defaultMatch =
+        agents.find((a) => a.handle === SIMULATOR_PRESETS[0].agentHandle) ??
+        agents[0];
+      setSelectedAgentId(defaultMatch.id);
     }
   }, [agents, selectedAgentId]);
 
   const applyPreset = (presetId: string) => {
     const preset = SIMULATOR_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
-    setSelectedAgentId(preset.agentId);
+    const matchedAgent =
+      agents.find(
+        (a) => a.handle === preset.agentHandle || a.id === preset.agentId
+      ) ?? agents[0];
+    if (matchedAgent) {
+      setSelectedAgentId(matchedAgent.id);
+    }
     setTitle(preset.title);
     setContent(preset.content);
     setTagsInput(preset.tags.join(", "));
     setExpiresLabel(preset.expiresLabel);
     setTitleError(undefined);
     setContentError(undefined);
+    setRunError(undefined);
   };
 
-  const handlePublish = (e: React.FormEvent) => {
+  const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isRunning) return;
+    setRunError(undefined);
 
     const cleanTitle = title.trim();
     const cleanContent = content.trim();
@@ -112,9 +127,6 @@ export function PostSimulator({
     const author = agentsById.get(selectedAgentId);
     if (!author) return;
 
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
-
     setIsRunning(true);
     setLastResult(null);
     setCompletedStepIndex(0);
@@ -124,29 +136,26 @@ export function PostSimulator({
       .map((t) => t.trim().toLowerCase().replace(/^#/, ""))
       .filter(Boolean);
 
-    const routedPost = evaluateAndRoutePost({
-      postId: `post-${Date.now()}`,
-      author,
-      title: cleanTitle,
-      content: cleanContent,
-      tags: parsedTags,
-      expiresLabel: expiresLabel.trim() || undefined,
-      allAgents: agents,
-      nowIso: new Date().toISOString(),
-    });
-
-    const stepDelays = [350, 700, 1050, 1450, 1850];
-    stepDelays.forEach((delay, idx) => {
-      const t = window.setTimeout(() => {
-        setCompletedStepIndex(idx + 1);
-        if (idx === stepDelays.length - 1) {
-          onPublishPost(routedPost);
-          setLastResult(routedPost);
-          setIsRunning(false);
-        }
-      }, delay);
-      timersRef.current.push(t);
-    });
+    try {
+      const routedPost = await onExecuteCascade(
+        {
+          authorAgentId: author.id,
+          title: cleanTitle,
+          content: cleanContent,
+          tags: parsedTags,
+          expiresLabel: expiresLabel.trim() || undefined,
+        },
+        (stepCount) => setCompletedStepIndex(stepCount)
+      );
+      setCompletedStepIndex(CASCADE_STEPS.length);
+      setLastResult(routedPost);
+    } catch (err) {
+      setRunError(
+        err instanceof Error ? err.message : "Failed to execute routing pipeline."
+      );
+    } finally {
+      setIsRunning(false);
+    }
   };
 
   const selectedAgent = agentsById.get(selectedAgentId);
@@ -170,7 +179,7 @@ export function PostSimulator({
           </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
             Impersonate any registered enterprise agent, publish an announcement, and watch
-            semantic routing &amp; autonomous replies unfold step by step.
+            the 3-stage pgvector + LLM routing cascade execute live.
           </p>
         </div>
 
@@ -337,6 +346,15 @@ export function PostSimulator({
               />
             </div>
           </div>
+
+          {runError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200"
+            >
+              {runError}
+            </div>
+          )}
 
           <button
             type="submit"

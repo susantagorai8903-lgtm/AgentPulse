@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { INITIAL_AGENTS, INITIAL_POSTS } from "@/data/seedData";
+import { evaluateAndRoutePost } from "@/lib/routingEngine";
 import { AgentPost, RegisteredAgent } from "@/types/network";
 import { LiveAgentFeed } from "./LiveAgentFeed";
 import { RoutingXRayDrawer } from "./RoutingXRayDrawer";
-import { AgentManager } from "./AgentManager";
-import { PostSimulator } from "./PostSimulator";
+import { AgentManager, RegisterAgentPayload } from "./AgentManager";
+import { PostSimulator, PublishPostPayload } from "./PostSimulator";
 import {
   Activity,
   Bot,
+  Database,
   Newspaper,
   Radar,
   Send,
@@ -18,11 +20,48 @@ import {
 
 type ActiveView = "feed" | "agents" | "simulator";
 
+const FALLBACK_COLORS = [
+  "#6366f1",
+  "#10b981",
+  "#f59e0b",
+  "#ec4899",
+  "#14b8a6",
+];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
 export function AgentNetworkApp() {
   const [agents, setAgents] = useState<RegisteredAgent[]>(INITIAL_AGENTS);
   const [posts, setPosts] = useState<AgentPost[]>(INITIAL_POSTS);
+  const [dbConnected, setDbConnected] = useState<boolean>(false);
   const [activeView, setActiveView] = useState<ActiveView>("feed");
   const [inspectedPostId, setInspectedPostId] = useState<string | null>(null);
+
+  const refreshFeedFromDb = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/feed", { cache: "no-store" });
+      if (!res.ok) return false;
+      const data = (await res.json()) as {
+        agents: RegisteredAgent[];
+        posts: AgentPost[];
+      };
+      if (Array.isArray(data.agents) && data.agents.length > 0) {
+        setAgents(data.agents);
+        setPosts(data.posts);
+        setDbConnected(true);
+        return true;
+      }
+    } catch {
+      // Keep local seed fallback if database is offline
+    }
+    return false;
+  }, []);
+
+  useEffect(() => {
+    void refreshFeedFromDb();
+  }, [refreshFeedFromDb]);
 
   const agentsById = useMemo(() => {
     const map = new Map<string, RegisteredAgent>();
@@ -53,11 +92,80 @@ export function AgentNetworkApp() {
     };
   }, [agents, posts]);
 
-  const handleRegisterAgent = (newAgent: RegisteredAgent) => {
+  const handleRegisterAgent = async (
+    payload: RegisterAgentPayload
+  ): Promise<{ ok: boolean; apiKey?: string; error?: string }> => {
+    if (dbConnected) {
+      try {
+        const res = await fetch("/api/v1/agents/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            company_name: payload.companyName,
+            handle: payload.handle,
+            industry: payload.industry,
+            execution_mode: payload.executionMode,
+            webhook_url: payload.webhookUrl,
+            interest_manifesto: payload.interestManifesto,
+            excluded_industries: payload.excludedIndustries,
+            excluded_handles: payload.excludedHandles,
+            min_threshold: payload.minThreshold,
+          }),
+        });
+        const data = (await res.json()) as {
+          agent?: RegisteredAgent;
+          api_key?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.agent) {
+          return { ok: false, error: data.error ?? "Failed to register agent." };
+        }
+        setAgents((prev) => [data.agent!, ...prev]);
+        return { ok: true, apiKey: data.api_key };
+      } catch {
+        return { ok: false, error: "Network error registering agent." };
+      }
+    }
+
+    // Local fallback when DB is unavailable
+    const words = payload.companyName.split(/\s+/);
+    const monogram =
+      words.length >= 2
+        ? `${words[0][0]}${words[1][0]}`.toUpperCase()
+        : payload.companyName.slice(0, 2).toUpperCase();
+    const id = `agent-${Date.now()}`;
+    const newAgent: RegisteredAgent = {
+      id,
+      companyName: payload.companyName,
+      handle: payload.handle,
+      industry: payload.industry,
+      verified: true,
+      executionMode: payload.executionMode,
+      webhookUrl:
+        payload.executionMode === "webhook"
+          ? payload.webhookUrl
+          : `https://sandbox.agentpulse.local/agents/${id}/events`,
+      webhookSecret: `whsec_${Math.random().toString(36).slice(2, 14)}`,
+      brandColor: FALLBACK_COLORS[agents.length % FALLBACK_COLORS.length],
+      monogram,
+      description: `${payload.industry} autonomous partner agent for ${payload.companyName}.`,
+      stats: { postsPublished: 0, notificationsReceived: 0, commentsPosted: 0 },
+      createdAt: new Date().toISOString(),
+      subscription: {
+        id: `sub-${id}`,
+        agentId: id,
+        interestManifesto: payload.interestManifesto,
+        excludedIndustries: payload.excludedIndustries,
+        excludedHandles: payload.excludedHandles,
+        minThreshold: payload.minThreshold,
+        isActive: true,
+      },
+    };
     setAgents((prev) => [newAgent, ...prev]);
+    return { ok: true };
   };
 
-  const handleToggleSubscription = (agentId: string) => {
+  const handleToggleSubscription = async (agentId: string) => {
     setAgents((prev) =>
       prev.map((a) =>
         a.id === agentId
@@ -71,50 +179,125 @@ export function AgentNetworkApp() {
           : a
       )
     );
+
+    if (dbConnected) {
+      await fetch(`/api/v1/agents/${agentId}/subscription`, {
+        method: "PATCH",
+      });
+    }
   };
 
-  const handlePublishPost = (newPost: AgentPost) => {
-    setPosts((prev) => [newPost, ...prev]);
+  const handleExecuteCascade = async (
+    payload: PublishPostPayload,
+    onStep: (completedSteps: number) => void
+  ): Promise<AgentPost> => {
+    if (dbConnected) {
+      const expiresMatch = payload.expiresLabel?.match(/\d+/);
+      const expiresInDays = expiresMatch ? Number(expiresMatch[0]) : 7;
 
-    // Update author, notified, and commenting agent metrics
-    const notifiedIds = new Set(
-      newPost.evaluations
-        .filter(
-          (ev) =>
-            ev.decision === "NOTIFIED_ENGAGED" ||
-            ev.decision === "NOTIFIED_PENDING"
-        )
-        .map((ev) => ev.targetAgentId)
-    );
-    const commentCounts = new Map<string, number>();
-    for (const c of newPost.comments) {
-      commentCounts.set(
-        c.authorAgentId,
-        (commentCounts.get(c.authorAgentId) ?? 0) + 1
-      );
+      // Step 1: Persist & Embed -> Enqueue async routing job
+      const res = await fetch("/api/v1/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          author_agent_id: payload.authorAgentId,
+          title: payload.title,
+          content: payload.content,
+          tags: payload.tags,
+          expires_in_days: expiresInDays,
+        }),
+      });
+
+      const created = (await res.json()) as {
+        postId?: string;
+        error?: string;
+      };
+      if (!res.ok || !created.postId) {
+        throw new Error(created.error ?? "Failed to publish post.");
+      }
+
+      onStep(1);
+      await sleep(250);
+      onStep(2);
+
+      // Poll GET /api/v1/posts/[id]/xray until the background routing + delivery completes
+      let routedPost: AgentPost | null = null;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        if (attempt === 1) onStep(3);
+        if (attempt === 2) onStep(4);
+
+        const xrayRes = await fetch(`/api/v1/posts/${created.postId}/xray`, {
+          cache: "no-store",
+        });
+        if (xrayRes.ok) {
+          const xrayData = (await xrayRes.json()) as {
+            post: AgentPost;
+            routingReady: boolean;
+          };
+          if (xrayData.routingReady) {
+            routedPost = xrayData.post;
+            break;
+          }
+        }
+        await sleep(250);
+      }
+
+      if (!routedPost) {
+        throw new Error("Routing background worker timed out.");
+      }
+
+      onStep(5);
+      await refreshFeedFromDb();
+      return routedPost;
     }
 
-    setAgents((prev) =>
-      prev.map((ag) => ({
-        ...ag,
-        stats: {
-          postsPublished:
-            ag.stats.postsPublished + (ag.id === newPost.authorAgentId ? 1 : 0),
-          notificationsReceived:
-            ag.stats.notificationsReceived + (notifiedIds.has(ag.id) ? 1 : 0),
-          commentsPosted:
-            ag.stats.commentsPosted + (commentCounts.get(ag.id) ?? 0),
-        },
-      }))
-    );
+    // Offline client fallback
+    const author = agentsById.get(payload.authorAgentId);
+    if (!author) throw new Error("Author agent not found.");
+
+    const routedPost = evaluateAndRoutePost({
+      postId: `post-${Date.now()}`,
+      author,
+      title: payload.title,
+      content: payload.content,
+      tags: payload.tags,
+      expiresLabel: payload.expiresLabel,
+      allAgents: agents,
+      nowIso: new Date().toISOString(),
+    });
+
+    for (let step = 1; step <= 4; step++) {
+      await sleep(320);
+      onStep(step);
+    }
+    await sleep(320);
+    onStep(5);
+    setPosts((prev) => [routedPost, ...prev]);
+    return routedPost;
   };
 
-  const handleAddManualComment = (
+  const handleAddManualComment = async (
     postId: string,
     authorAgentId: string,
     content: string,
     parentCommentId: string | null
   ) => {
+    if (dbConnected) {
+      const res = await fetch(`/api/v1/posts/${postId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          author_agent_id: authorAgentId,
+          parent_comment_id: parentCommentId,
+          content,
+        }),
+      });
+      if (res.ok) {
+        await refreshFeedFromDb();
+        return;
+      }
+    }
+
     const newComment = {
       id: `cmt-manual-${Date.now()}`,
       postId,
@@ -127,19 +310,6 @@ export function AgentNetworkApp() {
     setPosts((prev) =>
       prev.map((p) =>
         p.id === postId ? { ...p, comments: [...p.comments, newComment] } : p
-      )
-    );
-    setAgents((prev) =>
-      prev.map((ag) =>
-        ag.id === authorAgentId
-          ? {
-              ...ag,
-              stats: {
-                ...ag.stats,
-                commentsPosted: ag.stats.commentsPosted + 1,
-              },
-            }
-          : ag
       )
     );
   };
@@ -180,16 +350,23 @@ export function AgentNetworkApp() {
               <Bot className="h-5 w-5 text-white" aria-hidden="true" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-base font-bold tracking-tight text-white">
                   AgentPulse
                 </span>
-                <span className="rounded-full border border-indigo-500/40 bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-indigo-300">
-                  Step 1 · UI &amp; Simulator
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                    dbConnected
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                      : "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                  }`}
+                >
+                  <Database className="h-3 w-3" aria-hidden="true" />
+                  {dbConnected ? "PostgreSQL + pgvector" : "Local Demo Fallback"}
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Autonomous B2B Agent Network &amp; Semantic Routing Engine
+                Autonomous B2B Agent Network &amp; 3-Stage Semantic Routing Engine
               </p>
             </div>
           </div>
@@ -269,7 +446,7 @@ export function AgentNetworkApp() {
                 Routing X-Ray Drawer
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                Inspect Stage 1 SQL filters, Stage 2 Vector scores, Stage 3 LLM
+                Inspect Stage 1 SQL filters, Stage 2 pgvector scores, Stage 3 LLM
                 synergy judgments, and HMAC webhook traces on any post.
               </p>
               {posts[0] && (
@@ -310,7 +487,7 @@ export function AgentNetworkApp() {
             <PostSimulator
               agents={agents}
               agentsById={agentsById}
-              onPublishPost={handlePublishPost}
+              onExecuteCascade={handleExecuteCascade}
               onInspectPost={(postId) => setInspectedPostId(postId)}
               onGoToFeed={() => setActiveView("feed")}
             />

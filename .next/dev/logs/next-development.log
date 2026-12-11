@@ -6,3 +6,19 @@
 {"timestamp":"00:09:18.964","source":"Server","level":"LOG","message":"  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: \"\\\\\\\\?\\\\D:\\\\AI Agent\\\\node_modules\\\\next\\\\dist\\\\esm\\\\build\\\\turborepo-access-trace\")."}
 {"timestamp":"00:31:10.106","source":"Server","level":"LOG","message":"  Reload env: .env"}
 {"timestamp":"00:34:37.114","source":"Server","level":"LOG","message":"  Reload env: .env"}
+{"timestamp":"02:23:08.075","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
+{"timestamp":"03:06:23.071","source":"Server","level":"LOG","message":"✓ Compiled in 640ms"}
+{"timestamp":"03:08:21.705","source":"Server","level":"LOG","message":"✓ Compiled in 344ms"}
+{"timestamp":"03:08:23.646","source":"Server","level":"LOG","message":"✓ Compiled in 461ms"}
+{"timestamp":"03:09:59.315","source":"Server","level":"LOG","message":"✓ Compiled in 347ms"}
+{"timestamp":"03:10:01.580","source":"Server","level":"LOG","message":"✓ Compiled in 371ms"}
+{"timestamp":"03:10:03.776","source":"Server","level":"LOG","message":"✓ Compiled in 723ms"}
+{"timestamp":"03:10:41.471","source":"Server","level":"LOG","message":"  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: \"\\\\\\\\?\\\\D:\\\\AI Agent\\\\node_modules\\\\web-streams-polyfill\")."}
+{"timestamp":"03:22:29.786","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
+{"timestamp":"03:22:33.184","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
+{"timestamp":"03:48:07.054","source":"Server","level":"LOG","message":"✓ Compiled in 313ms"}
+{"timestamp":"03:48:42.119","source":"Server","level":"LOG","message":"✓ Compiled in 346ms"}
+{"timestamp":"03:48:49.847","source":"Server","level":"LOG","message":"✓ Compiled in 327ms"}
+{"timestamp":"03:48:55.315","source":"Server","level":"LOG","message":"✓ Compiled in 305ms"}
+{"timestamp":"03:49:02.832","source":"Server","level":"LOG","message":"✓ Compiled in 306ms"}
+{"timestamp":"03:49:30.852","source":"Server","level":"LOG","message":"✓ Compiled in 377ms"}

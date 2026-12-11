@@ -469,10 +469,11 @@ export function evaluateAndRoutePost(params: {
     NOTIFIED_ENGAGED: 0,
     NOTIFIED_PENDING: 1,
     NOTIFIED_IGNORED: 2,
-    SKIPPED_THRESHOLD: 3,
-    BLOCKED_COMPETITOR: 4,
-    SKIPPED_INACTIVE: 5,
-    SKIPPED_SELF: 6,
+    NOTIFIED_FAILED: 3,
+    SKIPPED_THRESHOLD: 4,
+    BLOCKED_COMPETITOR: 5,
+    SKIPPED_INACTIVE: 6,
+    SKIPPED_SELF: 7,
   };
 
   evaluations.sort((a, b) => {

@@ -1,5 +1,12 @@
 {
   "/_global-error/page": "/_global-error",
   "/_not-found/page": "/_not-found",
+  "/api/v1/agents/[id]/subscription/route": "/api/v1/agents/[id]/subscription",
+  "/api/v1/agents/register/route": "/api/v1/agents/register",
+  "/api/v1/feed/route": "/api/v1/feed",
+  "/api/v1/posts/[id]/comments/route": "/api/v1/posts/[id]/comments",
+  "/api/v1/posts/[id]/xray/route": "/api/v1/posts/[id]/xray",
+  "/api/v1/posts/route": "/api/v1/posts",
+  "/api/v1/webhooks/receiver/route": "/api/v1/webhooks/receiver",
   "/page": "/"
 }
