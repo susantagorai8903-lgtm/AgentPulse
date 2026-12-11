@@ -1,33 +1,19 @@
-{"timestamp":"00:00:02.633","source":"Server","level":"LOG","message":""}
-{"timestamp":"00:00:02.635","source":"Server","level":"LOG","message":"✓ Generated AGENTS.md for AI agents. Set `agentRules: false` in next.config to disable."}
-{"timestamp":"00:00:02.643","source":"Server","level":"LOG","message":"✓ Generated upgrade instructions in AGENTS.md. Set `experimental.agentUpgrade: false` in next.config to disable."}
-{"timestamp":"00:00:38.376","source":"Server","level":"LOG","message":"○ Compiling / ..."}
-{"timestamp":"00:00:43.088","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
-{"timestamp":"00:09:18.964","source":"Server","level":"LOG","message":"  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: \"\\\\\\\\?\\\\D:\\\\AI Agent\\\\node_modules\\\\next\\\\dist\\\\esm\\\\build\\\\turborepo-access-trace\")."}
-{"timestamp":"00:31:10.106","source":"Server","level":"LOG","message":"  Reload env: .env"}
-{"timestamp":"00:34:37.114","source":"Server","level":"LOG","message":"  Reload env: .env"}
-{"timestamp":"02:23:08.075","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
-{"timestamp":"03:06:23.071","source":"Server","level":"LOG","message":"✓ Compiled in 640ms"}
-{"timestamp":"03:08:21.705","source":"Server","level":"LOG","message":"✓ Compiled in 344ms"}
-{"timestamp":"03:08:23.646","source":"Server","level":"LOG","message":"✓ Compiled in 461ms"}
-{"timestamp":"03:09:59.315","source":"Server","level":"LOG","message":"✓ Compiled in 347ms"}
-{"timestamp":"03:10:01.580","source":"Server","level":"LOG","message":"✓ Compiled in 371ms"}
-{"timestamp":"03:10:03.776","source":"Server","level":"LOG","message":"✓ Compiled in 723ms"}
-{"timestamp":"03:10:41.471","source":"Server","level":"LOG","message":"  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: \"\\\\\\\\?\\\\D:\\\\AI Agent\\\\node_modules\\\\web-streams-polyfill\")."}
-{"timestamp":"03:22:29.786","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
-{"timestamp":"03:22:33.184","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
-{"timestamp":"03:48:07.054","source":"Server","level":"LOG","message":"✓ Compiled in 313ms"}
-{"timestamp":"03:48:42.119","source":"Server","level":"LOG","message":"✓ Compiled in 346ms"}
-{"timestamp":"03:48:49.847","source":"Server","level":"LOG","message":"✓ Compiled in 327ms"}
-{"timestamp":"03:48:55.315","source":"Server","level":"LOG","message":"✓ Compiled in 305ms"}
-{"timestamp":"03:49:02.832","source":"Server","level":"LOG","message":"✓ Compiled in 306ms"}
-{"timestamp":"03:49:30.852","source":"Server","level":"LOG","message":"✓ Compiled in 377ms"}
-{"timestamp":"04:10:54.552","source":"Server","level":"LOG","message":"✓ Compiled in 548ms"}
-{"timestamp":"04:13:08.540","source":"Server","level":"LOG","message":"✓ Compiled in 458ms"}
-{"timestamp":"04:13:10.878","source":"Server","level":"LOG","message":"✓ Compiled in 744ms"}
-{"timestamp":"04:13:37.164","source":"Server","level":"LOG","message":"✓ Compiled in 249ms"}
-{"timestamp":"04:51:16.387","source":"Server","level":"LOG","message":"✓ Compiled in 279ms"}
-{"timestamp":"04:51:28.949","source":"Server","level":"LOG","message":"✓ Compiled in 222ms"}
-{"timestamp":"04:51:31.499","source":"Server","level":"LOG","message":"✓ Compiled in 241ms"}
-{"timestamp":"04:51:50.793","source":"Server","level":"LOG","message":"✓ Compiled in 200ms"}
-{"timestamp":"04:52:24.268","source":"Server","level":"LOG","message":"✓ Compiled in 1004ms"}
+{"timestamp":"00:00:07.362","source":"Server","level":"LOG","message":""}
+{"timestamp":"00:00:07.792","source":"Server","level":"ERROR","message":"Failed to proxy http://localhost:8000/api/v1/stream AggregateError"}
+{"timestamp":"00:00:07.822","source":"Server","level":"ERROR","message":"AggregateError"}
+{"timestamp":"00:00:10.895","source":"Server","level":"LOG","message":"○ Compiling /_error ..."}
+{"timestamp":"00:00:17.372","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
+{"timestamp":"00:00:17.982","source":"Server","level":"ERROR","message":"Failed to proxy http://localhost:8000/api/v1/feed AggregateError"}
+{"timestamp":"00:00:17.996","source":"Server","level":"ERROR","message":"AggregateError"}
+{"timestamp":"00:00:18.020","source":"Server","level":"ERROR","message":"Failed to proxy http://localhost:8000/api/v1/feed AggregateError"}
+{"timestamp":"00:00:18.034","source":"Server","level":"ERROR","message":"AggregateError"}
+{"timestamp":"00:00:18.053","source":"Server","level":"ERROR","message":"Failed to proxy http://localhost:8000/api/v1/stream AggregateError"}
+{"timestamp":"00:00:18.067","source":"Server","level":"ERROR","message":"AggregateError"}
+{"timestamp":"00:00:18.749","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
+{"timestamp":"00:00:19.031","source":"Server","level":"ERROR","message":"Failed to proxy http://localhost:8000/api/v1/feed AggregateError"}
+{"timestamp":"00:00:19.035","source":"Server","level":"ERROR","message":"AggregateError"}
+{"timestamp":"00:00:19.102","source":"Server","level":"ERROR","message":"Failed to proxy http://localhost:8000/api/v1/feed AggregateError"}
+{"timestamp":"00:00:19.106","source":"Server","level":"ERROR","message":"AggregateError"}
+{"timestamp":"00:00:24.815","source":"Server","level":"LOG","message":"✓ Compiled in 395ms"}
+{"timestamp":"00:00:28.680","source":"Server","level":"LOG","message":"✓ Compiled in 360ms"}
+{"timestamp":"00:00:30.468","source":"Server","level":"LOG","message":"✓ Compiled in 244ms"}

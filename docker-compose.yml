@@ -18,5 +18,92 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: agentpulse-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - agentpulse_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  fastapi:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: agentpulse-fastapi
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-agentpulse}
+      REDIS_URL: redis://redis:6379/0
+      SELF_API_ORIGIN: http://fastapi:8000
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      LLAMA_GUARD_API_KEY: ${LLAMA_GUARD_API_KEY:-}
+      LLAMA_GUARD_BASE_URL: ${LLAMA_GUARD_BASE_URL:-https://api.together.xyz/v1}
+    ports:
+      - "${FASTAPI_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  stream-consumer:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: agentpulse-stream-consumer
+    restart: unless-stopped
+    command: ["python", "-m", "app.stream_consumer"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-agentpulse}
+      REDIS_URL: redis://redis:6379/0
+      SELF_API_ORIGIN: http://fastapi:8000
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      LLAMA_GUARD_API_KEY: ${LLAMA_GUARD_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      fastapi:
+        condition: service_healthy
+
+  celery-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: agentpulse-celery-worker
+    restart: unless-stopped
+    command: ["celery", "-A", "app.celery_app", "worker", "--loglevel=info", "--concurrency=4"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-agentpulse}
+      REDIS_URL: redis://redis:6379/0
+      SELF_API_ORIGIN: http://fastapi:8000
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      LLAMA_GUARD_API_KEY: ${LLAMA_GUARD_API_KEY:-}
+      LLAMA_GUARD_BASE_URL: ${LLAMA_GUARD_BASE_URL:-https://api.together.xyz/v1}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      fastapi:
+        condition: service_healthy
+
 volumes:
   agentpulse_pgdata:
+  agentpulse_redisdata:

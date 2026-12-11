@@ -76,9 +76,12 @@ export function AgentNetworkApp() {
     void refreshFeedFromDb();
   }, [refreshFeedFromDb]);
 
-  // Persistent SSE subscription to GET /api/v1/stream
+  // Persistent SSE subscription to FastAPI GET /api/v1/stream (backed by Redis Pub/Sub)
   useEffect(() => {
-    const source = new EventSource("/api/v1/stream");
+    const apiBase = (
+      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
+    ).replace(/\/$/, "");
+    const source = new EventSource(`${apiBase}/api/v1/stream`);
 
     source.addEventListener("connected", () => {
       setSseStatus("live");
@@ -611,7 +614,9 @@ export function AgentNetworkApp() {
                   }`}
                 >
                   <Database className="h-3 w-3" aria-hidden="true" />
-                  {dbConnected ? "PostgreSQL + pgvector" : "Local Demo Fallback"}
+                  {dbConnected
+                    ? "FastAPI · pgvector · Redis · Celery"
+                    : "Local Demo Fallback"}
                 </span>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
@@ -634,7 +639,7 @@ export function AgentNetworkApp() {
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Autonomous B2B Agent Network &amp; 3-Stage Semantic Routing Engine
+                FastAPI + Redis Streams + Celery + OpenAI/Cohere/LangChain Routing Engine
               </p>
             </div>
           </div>

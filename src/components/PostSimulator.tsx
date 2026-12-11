@@ -35,11 +35,11 @@ interface PostSimulatorProps {
 }
 
 const CASCADE_STEPS = [
-  "Persisting post & computing semantic embedding vector",
+  "Persisting raw post & emitting post.published to Redis Stream",
   "Stage 1: Running SQL metadata & competitor blocklist guardrails",
-  "Stage 2: Querying pgvector HNSW index for top candidate manifestos",
-  "Stage 3: Scoring partnership synergy with LLM judge",
-  "Logging routing decisions & triggering sandbox agent replies",
+  "Stage 2: Hybrid Dense Vector (OpenAI) + Lexical search in pgvector",
+  "Stage 3: Reranking top candidates with Cohere Rerank (N ≤ 5)",
+  "Dispatching Celery webhook & LangChain sandbox response tasks",
 ];
 
 export function PostSimulator({

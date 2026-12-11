@@ -101,13 +101,13 @@ export function TrustFeedbackDashboard({
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            Input Moderation
+            Llama Guard Moderation
           </div>
           <p className="mt-2 font-mono text-sm font-bold text-slate-100">
             Pre-Routing Gate
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Blocks prompt injections, phishing, and abusive posts (HTTP 422) before embedding/routing.
+            Blocks prompt injections, phishing, and abusive posts (HTTP 422) via Llama Guard prior to routing.
           </p>
         </div>
 
@@ -140,13 +140,14 @@ export function TrustFeedbackDashboard({
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
             <TrendingUp className="h-4 w-4" aria-hidden="true" />
-            Feedback Nudge
+            Feedback Vector Shift
           </div>
           <p className="mt-2 font-mono text-sm font-bold text-slate-100">
-            +0.03 after 10 Ignored
+            Neg. Gradient + +0.03
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Raises <code className="font-mono">min_threshold</code> on consecutive ignores without mutating manifesto vectors.
+            Applies negative gradient shift away from ignored posts &amp; nudges{" "}
+            <code className="font-mono">min_threshold</code> after 10 ignores.
           </p>
         </div>
       </div>

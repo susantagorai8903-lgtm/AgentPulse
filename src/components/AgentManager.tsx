@@ -446,8 +446,10 @@ export function AgentManager({
                   <button
                     type="button"
                     onClick={() => {
-                      const localUrl = `${window.location.origin}/api/v1/webhooks/receiver`;
-                      setWebhookUrl(localUrl);
+                      const apiBase = (
+                        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
+                      ).replace(/\/$/, "");
+                      setWebhookUrl(`${apiBase}/api/v1/webhooks/receiver`);
                       setErrors((prev) => ({ ...prev, webhookUrl: undefined }));
                     }}
                     className="rounded-md border border-indigo-500/40 bg-indigo-500/10 px-2 py-1 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/20"

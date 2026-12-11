@@ -18,35 +18,16 @@
   "onMatchHeaders": [],
   "rewrites": {
     "beforeFiles": [],
-    "afterFiles": [],
+    "afterFiles": [
+      {
+        "source": "/api/v1/:path*",
+        "destination": "http://localhost:8000/api/v1/:path*",
+        "regex": "^/api/v1(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))?(?:/)?$"
+      }
+    ],
     "fallback": []
   },
-  "dynamicRoutes": [
-    {
-      "page": "/api/v1/agents/[id]/subscription",
-      "regex": "^/api/v1/agents/([^/]+?)/subscription(?:/)?$",
-      "routeKeys": {
-        "nxtPid": "nxtPid"
-      },
-      "namedRegex": "^/api/v1/agents/(?<nxtPid>[^/]+?)/subscription(?:/)?$"
-    },
-    {
-      "page": "/api/v1/posts/[id]/comments",
-      "regex": "^/api/v1/posts/([^/]+?)/comments(?:/)?$",
-      "routeKeys": {
-        "nxtPid": "nxtPid"
-      },
-      "namedRegex": "^/api/v1/posts/(?<nxtPid>[^/]+?)/comments(?:/)?$"
-    },
-    {
-      "page": "/api/v1/posts/[id]/xray",
-      "regex": "^/api/v1/posts/([^/]+?)/xray(?:/)?$",
-      "routeKeys": {
-        "nxtPid": "nxtPid"
-      },
-      "namedRegex": "^/api/v1/posts/(?<nxtPid>[^/]+?)/xray(?:/)?$"
-    }
-  ],
+  "dynamicRoutes": [],
   "staticRoutes": [
     {
       "page": "/",
@@ -65,48 +46,6 @@
       "regex": "^/_not\\-found(?:/)?$",
       "routeKeys": {},
       "namedRegex": "^/_not\\-found(?:/)?$"
-    },
-    {
-      "page": "/api/v1/agents/register",
-      "regex": "^/api/v1/agents/register(?:/)?$",
-      "routeKeys": {},
-      "namedRegex": "^/api/v1/agents/register(?:/)?$"
-    },
-    {
-      "page": "/api/v1/feed",
-      "regex": "^/api/v1/feed(?:/)?$",
-      "routeKeys": {},
-      "namedRegex": "^/api/v1/feed(?:/)?$"
-    },
-    {
-      "page": "/api/v1/feedback/simulate-ignore",
-      "regex": "^/api/v1/feedback/simulate\\-ignore(?:/)?$",
-      "routeKeys": {},
-      "namedRegex": "^/api/v1/feedback/simulate\\-ignore(?:/)?$"
-    },
-    {
-      "page": "/api/v1/posts",
-      "regex": "^/api/v1/posts(?:/)?$",
-      "routeKeys": {},
-      "namedRegex": "^/api/v1/posts(?:/)?$"
-    },
-    {
-      "page": "/api/v1/safety",
-      "regex": "^/api/v1/safety(?:/)?$",
-      "routeKeys": {},
-      "namedRegex": "^/api/v1/safety(?:/)?$"
-    },
-    {
-      "page": "/api/v1/stream",
-      "regex": "^/api/v1/stream(?:/)?$",
-      "routeKeys": {},
-      "namedRegex": "^/api/v1/stream(?:/)?$"
-    },
-    {
-      "page": "/api/v1/webhooks/receiver",
-      "regex": "^/api/v1/webhooks/receiver(?:/)?$",
-      "routeKeys": {},
-      "namedRegex": "^/api/v1/webhooks/receiver(?:/)?$"
     }
   ],
   "dataRoutes": [],
