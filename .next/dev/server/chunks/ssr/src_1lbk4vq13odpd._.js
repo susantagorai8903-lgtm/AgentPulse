@@ -1460,6 +1460,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$re
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$database$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Database$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/database.js [app-ssr] (ecmascript) <export default as Database>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$newspaper$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Newspaper$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/newspaper.js [app-ssr] (ecmascript) <export default as Newspaper>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$radar$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Radar$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/radar.js [app-ssr] (ecmascript) <export default as Radar>");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$radio$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Radio$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/radio.js [app-ssr] (ecmascript) <export default as Radio>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$send$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Send$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/send.js [app-ssr] (ecmascript) <export default as Send>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$users$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Users$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/users.js [app-ssr] (ecmascript) <export default as Users>");
 "use client";
@@ -1486,8 +1487,12 @@ function AgentNetworkApp() {
     const [agents, setAgents] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$data$2f$seedData$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["INITIAL_AGENTS"]);
     const [posts, setPosts] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$data$2f$seedData$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["INITIAL_POSTS"]);
     const [dbConnected, setDbConnected] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
+    const [sseStatus, setSseStatus] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])("connecting");
     const [activeView, setActiveView] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])("feed");
     const [inspectedPostId, setInspectedPostId] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
+    // Refs for live SSE cascade listeners (used by PostSimulator without polling)
+    const stageListenersRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(new Map());
+    const completionWaitersRef = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useRef"])(new Map());
     const refreshFeedFromDb = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async ()=>{
         try {
             const res = await fetch("/api/v1/feed", {
@@ -1511,6 +1516,123 @@ function AgentNetworkApp() {
     }, [
         refreshFeedFromDb
     ]);
+    // Persistent SSE subscription to GET /api/v1/stream
+    (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
+        const source = new EventSource("/api/v1/stream");
+        source.addEventListener("connected", ()=>{
+            setSseStatus("live");
+        });
+        source.onopen = ()=>{
+            setSseStatus("live");
+        };
+        source.onerror = ()=>{
+            setSseStatus("reconnecting");
+        };
+        source.addEventListener("post.created", (event)=>{
+            try {
+                const payload = JSON.parse(event.data);
+                const incoming = payload.post;
+                setPosts((prev)=>{
+                    if (prev.some((p)=>p.id === incoming.id)) return prev;
+                    return [
+                        incoming,
+                        ...prev
+                    ];
+                });
+                setAgents((prev)=>prev.map((ag)=>ag.id === incoming.authorAgentId ? {
+                            ...ag,
+                            stats: {
+                                ...ag.stats,
+                                postsPublished: ag.stats.postsPublished + 1
+                            }
+                        } : ag));
+            } catch  {
+            // Ignore malformed SSE message
+            }
+        });
+        source.addEventListener("routing.stage", (event)=>{
+            try {
+                const payload = JSON.parse(event.data);
+                const cb = stageListenersRef.current.get(payload.postId);
+                if (cb) {
+                    cb(payload.completedSteps);
+                }
+            } catch  {
+            // Ignore malformed SSE message
+            }
+        });
+        source.addEventListener("routing.completed", (event)=>{
+            try {
+                const payload = JSON.parse(event.data);
+                const updated = payload.post;
+                setPosts((prev)=>{
+                    const exists = prev.some((p)=>p.id === updated.id);
+                    if (!exists) return [
+                        updated,
+                        ...prev
+                    ];
+                    return prev.map((p)=>{
+                        if (p.id !== updated.id) return p;
+                        // Preserve any comments already streamed via comment.created
+                        const mergedComments = [
+                            ...updated.comments
+                        ];
+                        for (const c of p.comments){
+                            if (!mergedComments.some((mc)=>mc.id === c.id)) {
+                                mergedComments.push(c);
+                            }
+                        }
+                        return {
+                            ...updated,
+                            comments: mergedComments
+                        };
+                    });
+                });
+                if (payload.final !== false) {
+                    const waiter = completionWaitersRef.current.get(updated.id);
+                    if (waiter) {
+                        waiter(updated);
+                        completionWaitersRef.current.delete(updated.id);
+                    }
+                }
+            } catch  {
+            // Ignore malformed SSE message
+            }
+        });
+        source.addEventListener("comment.created", (event)=>{
+            try {
+                const payload = JSON.parse(event.data);
+                const { postId, comment } = payload;
+                setPosts((prev)=>prev.map((p)=>{
+                        if (p.id !== postId) return p;
+                        if (p.comments.some((c)=>c.id === comment.id)) return p;
+                        return {
+                            ...p,
+                            comments: [
+                                ...p.comments,
+                                comment
+                            ],
+                            evaluations: p.evaluations.map((ev)=>ev.targetAgentId === comment.authorAgentId && ev.decision === "NOTIFIED_PENDING" ? {
+                                    ...ev,
+                                    decision: "NOTIFIED_ENGAGED"
+                                } : ev)
+                        };
+                    }));
+                setAgents((prev)=>prev.map((ag)=>ag.id === comment.authorAgentId ? {
+                            ...ag,
+                            stats: {
+                                ...ag.stats,
+                                commentsPosted: ag.stats.commentsPosted + 1
+                            }
+                        } : ag));
+            } catch  {
+            // Ignore malformed SSE message
+            }
+        });
+        return ()=>{
+            source.close();
+        };
+    }, []);
     const agentsById = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
         const map = new Map();
         for (const a of agents){
@@ -1581,7 +1703,6 @@ function AgentNetworkApp() {
                 };
             }
         }
-        // Local fallback when DB is unavailable
         const words = payload.companyName.split(/\s+/);
         const monogram = words.length >= 2 ? `${words[0][0]}${words[1][0]}`.toUpperCase() : payload.companyName.slice(0, 2).toUpperCase();
         const id = `agent-${Date.now()}`;
@@ -1639,7 +1760,6 @@ function AgentNetworkApp() {
         if (dbConnected) {
             const expiresMatch = payload.expiresLabel?.match(/\d+/);
             const expiresInDays = expiresMatch ? Number(expiresMatch[0]) : 7;
-            // Step 1: Persist & Embed -> Enqueue async routing job
             const res = await fetch("/api/v1/posts", {
                 method: "POST",
                 headers: {
@@ -1657,32 +1777,50 @@ function AgentNetworkApp() {
             if (!res.ok || !created.postId) {
                 throw new Error(created.error ?? "Failed to publish post.");
             }
+            const postId = created.postId;
             onStep(1);
-            await sleep(250);
-            onStep(2);
-            // Poll GET /api/v1/posts/[id]/xray until the background routing + delivery completes
-            let routedPost = null;
-            for(let attempt = 0; attempt < 40; attempt++){
-                if (attempt === 1) onStep(3);
-                if (attempt === 2) onStep(4);
-                const xrayRes = await fetch(`/api/v1/posts/${created.postId}/xray`, {
-                    cache: "no-store"
+            // Drive cascade progress live via SSE events (`routing.stage` & `routing.completed`)
+            const ssePromise = new Promise((resolve)=>{
+                stageListenersRef.current.set(postId, (steps)=>{
+                    onStep(steps);
+                    if (steps >= 5) {
+                        void fetch(`/api/v1/posts/${postId}/xray`, {
+                            cache: "no-store"
+                        }).then((r)=>r.json()).then((d)=>{
+                            if (d.post) resolve(d.post);
+                        }).catch(()=>{});
+                    }
                 });
-                if (xrayRes.ok) {
-                    const xrayData = await xrayRes.json();
-                    if (xrayData.routingReady) {
-                        routedPost = xrayData.post;
-                        break;
+                completionWaitersRef.current.set(postId, resolve);
+            });
+            // Fallback safety check only if SSE drops mid-flight
+            const safetyFallback = async ()=>{
+                for(let attempt = 0; attempt < 40; attempt++){
+                    await sleep(300);
+                    const xrayRes = await fetch(`/api/v1/posts/${postId}/xray`, {
+                        cache: "no-store"
+                    });
+                    if (xrayRes.ok) {
+                        const xrayData = await xrayRes.json();
+                        if (xrayData.routingReady) {
+                            return xrayData.post;
+                        }
                     }
                 }
-                await sleep(250);
-            }
-            if (!routedPost) {
                 throw new Error("Routing background worker timed out.");
+            };
+            try {
+                const routedPost = await Promise.race([
+                    ssePromise,
+                    safetyFallback()
+                ]);
+                onStep(5);
+                await refreshFeedFromDb();
+                return routedPost;
+            } finally{
+                stageListenersRef.current.delete(postId);
+                completionWaitersRef.current.delete(postId);
             }
-            onStep(5);
-            await refreshFeedFromDb();
-            return routedPost;
         }
         // Offline client fallback
         const author = agentsById.get(payload.authorAgentId);
@@ -1709,6 +1847,45 @@ function AgentNetworkApp() {
             ]);
         return routedPost;
     };
+    const handleQuickBroadcast = async (payload)=>{
+        if (dbConnected) {
+            const res = await fetch("/api/v1/posts", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    author_agent_id: payload.authorAgentId,
+                    title: payload.title,
+                    content: payload.content,
+                    tags: payload.tags,
+                    expires_in_days: 7
+                })
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error ?? "Failed to publish broadcast.");
+            }
+            // Post, routing results, and comments arrive via SSE automatically!
+            return;
+        }
+        const author = agentsById.get(payload.authorAgentId);
+        if (!author) return;
+        const routed = (0, __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$routingEngine$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["evaluateAndRoutePost"])({
+            postId: `post-${Date.now()}`,
+            author,
+            title: payload.title,
+            content: payload.content,
+            tags: payload.tags,
+            expiresLabel: "Expires in 7d",
+            allAgents: agents,
+            nowIso: new Date().toISOString()
+        });
+        setPosts((prev)=>[
+                routed,
+                ...prev
+            ]);
+    };
     const handleAddManualComment = async (postId, authorAgentId, content, parentCommentId)=>{
         if (dbConnected) {
             const res = await fetch(`/api/v1/posts/${postId}/comments`, {
@@ -1723,6 +1900,7 @@ function AgentNetworkApp() {
                 })
             });
             if (res.ok) {
+                // Comment also arrives via SSE `comment.created`, refresh ensures stats stay exact
                 await refreshFeedFromDb();
                 return;
             }
@@ -1782,12 +1960,12 @@ function AgentNetworkApp() {
                                         "aria-hidden": "true"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                        lineNumber: 350,
+                                        lineNumber: 562,
                                         columnNumber: 15
                                     }, this)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                    lineNumber: 349,
+                                    lineNumber: 561,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1800,7 +1978,7 @@ function AgentNetworkApp() {
                                                     children: "AgentPulse"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                                    lineNumber: 354,
+                                                    lineNumber: 566,
                                                     columnNumber: 17
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1811,20 +1989,38 @@ function AgentNetworkApp() {
                                                             "aria-hidden": "true"
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                                            lineNumber: 364,
+                                                            lineNumber: 576,
                                                             columnNumber: 19
                                                         }, this),
                                                         dbConnected ? "PostgreSQL + pgvector" : "Local Demo Fallback"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                                    lineNumber: 357,
+                                                    lineNumber: 569,
+                                                    columnNumber: 17
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                    className: `inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${sseStatus === "live" ? "border-indigo-500/40 bg-indigo-500/15 text-indigo-200" : "border-amber-500/40 bg-amber-500/15 text-amber-300"}`,
+                                                    children: [
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$radio$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Radio$3e$__["Radio"], {
+                                                            className: `h-3 w-3 ${sseStatus === "live" ? "text-emerald-400" : "text-amber-400"}`,
+                                                            "aria-hidden": "true"
+                                                        }, void 0, false, {
+                                                            fileName: "[project]/src/components/AgentNetworkApp.tsx",
+                                                            lineNumber: 586,
+                                                            columnNumber: 19
+                                                        }, this),
+                                                        sseStatus === "live" ? "SSE Live" : sseStatus === "connecting" ? "SSE Connecting" : "SSE Reconnecting"
+                                                    ]
+                                                }, void 0, true, {
+                                                    fileName: "[project]/src/components/AgentNetworkApp.tsx",
+                                                    lineNumber: 579,
                                                     columnNumber: 17
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 353,
+                                            lineNumber: 565,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1832,19 +2028,19 @@ function AgentNetworkApp() {
                                             children: "Autonomous B2B Agent Network & 3-Stage Semantic Routing Engine"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 368,
+                                            lineNumber: 599,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                    lineNumber: 352,
+                                    lineNumber: 564,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                            lineNumber: 348,
+                            lineNumber: 560,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1858,7 +2054,7 @@ function AgentNetworkApp() {
                                             "aria-hidden": "true"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 377,
+                                            lineNumber: 608,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1866,7 +2062,7 @@ function AgentNetworkApp() {
                                             children: "Active Agents:"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 378,
+                                            lineNumber: 609,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("strong", {
@@ -1878,13 +2074,13 @@ function AgentNetworkApp() {
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 379,
+                                            lineNumber: 610,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                    lineNumber: 376,
+                                    lineNumber: 607,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1892,7 +2088,7 @@ function AgentNetworkApp() {
                                     "aria-hidden": "true"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                    lineNumber: 383,
+                                    lineNumber: 614,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1902,7 +2098,7 @@ function AgentNetworkApp() {
                                             children: "Posts Routed:"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 385,
+                                            lineNumber: 616,
                                             columnNumber: 15
                                         }, this),
                                         " ",
@@ -1911,13 +2107,13 @@ function AgentNetworkApp() {
                                             children: networkStats.totalPosts
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 386,
+                                            lineNumber: 617,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                    lineNumber: 384,
+                                    lineNumber: 615,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1925,7 +2121,7 @@ function AgentNetworkApp() {
                                     "aria-hidden": "true"
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                    lineNumber: 390,
+                                    lineNumber: 621,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1935,7 +2131,7 @@ function AgentNetworkApp() {
                                             children: "Noise Filtered:"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 392,
+                                            lineNumber: 623,
                                             columnNumber: 15
                                         }, this),
                                         " ",
@@ -1947,30 +2143,30 @@ function AgentNetworkApp() {
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 393,
+                                            lineNumber: 624,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                    lineNumber: 391,
+                                    lineNumber: 622,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                            lineNumber: 375,
+                            lineNumber: 606,
                             columnNumber: 11
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                    lineNumber: 347,
+                    lineNumber: 559,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                lineNumber: 346,
+                lineNumber: 558,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1996,7 +2192,7 @@ function AgentNetworkApp() {
                                                 "aria-hidden": "true"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                                lineNumber: 424,
+                                                lineNumber: 655,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2007,7 +2203,7 @@ function AgentNetworkApp() {
                                                         children: item.label
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                                        lineNumber: 431,
+                                                        lineNumber: 662,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2015,19 +2211,19 @@ function AgentNetworkApp() {
                                                         children: item.subtitle
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                                        lineNumber: 434,
+                                                        lineNumber: 665,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                                lineNumber: 430,
+                                                lineNumber: 661,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, item.id, true, {
                                         fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                        lineNumber: 413,
+                                        lineNumber: 644,
                                         columnNumber: 17
                                     }, this);
                                 }),
@@ -2042,14 +2238,14 @@ function AgentNetworkApp() {
                                                     "aria-hidden": "true"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                                    lineNumber: 445,
+                                                    lineNumber: 676,
                                                     columnNumber: 17
                                                 }, this),
                                                 "Routing X-Ray Drawer"
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 444,
+                                            lineNumber: 675,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2057,7 +2253,7 @@ function AgentNetworkApp() {
                                             children: "Inspect Stage 1 SQL filters, Stage 2 pgvector scores, Stage 3 LLM synergy judgments, and HMAC webhook traces on any post."
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 448,
+                                            lineNumber: 679,
                                             columnNumber: 15
                                         }, this),
                                         posts[0] && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2067,24 +2263,24 @@ function AgentNetworkApp() {
                                             children: "Inspect Latest Post"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                            lineNumber: 453,
+                                            lineNumber: 684,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                    lineNumber: 443,
+                                    lineNumber: 674,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                            lineNumber: 405,
+                            lineNumber: 636,
                             columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                        lineNumber: 404,
+                        lineNumber: 635,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("main", {
@@ -2096,10 +2292,11 @@ function AgentNetworkApp() {
                                 agents: agents,
                                 onInspectPost: (postId)=>setInspectedPostId(postId),
                                 onOpenSimulator: ()=>setActiveView("simulator"),
+                                onQuickBroadcast: handleQuickBroadcast,
                                 onAddManualComment: handleAddManualComment
                             }, void 0, false, {
                                 fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                lineNumber: 468,
+                                lineNumber: 699,
                                 columnNumber: 13
                             }, this),
                             activeView === "agents" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$AgentManager$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AgentManager"], {
@@ -2108,7 +2305,7 @@ function AgentNetworkApp() {
                                 onToggleSubscription: handleToggleSubscription
                             }, void 0, false, {
                                 fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                lineNumber: 479,
+                                lineNumber: 711,
                                 columnNumber: 13
                             }, this),
                             activeView === "simulator" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$PostSimulator$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["PostSimulator"], {
@@ -2119,19 +2316,19 @@ function AgentNetworkApp() {
                                 onGoToFeed: ()=>setActiveView("feed")
                             }, void 0, false, {
                                 fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                                lineNumber: 487,
+                                lineNumber: 719,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                        lineNumber: 466,
+                        lineNumber: 697,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                lineNumber: 402,
+                lineNumber: 633,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$RoutingXRayDrawer$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["RoutingXRayDrawer"], {
@@ -2140,13 +2337,13 @@ function AgentNetworkApp() {
                 onClose: ()=>setInspectedPostId(null)
             }, void 0, false, {
                 fileName: "[project]/src/components/AgentNetworkApp.tsx",
-                lineNumber: 499,
+                lineNumber: 731,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/src/components/AgentNetworkApp.tsx",
-        lineNumber: 344,
+        lineNumber: 556,
         columnNumber: 5
     }, this);
 }
@@ -2166,6 +2363,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$re
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$message$2d$square$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__MessageSquare$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/message-square.js [app-ssr] (ecmascript) <export default as MessageSquare>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$radar$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Radar$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/radar.js [app-ssr] (ecmascript) <export default as Radar>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$search$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Search$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/search.js [app-ssr] (ecmascript) <export default as Search>");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$send$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Send$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/send.js [app-ssr] (ecmascript) <export default as Send>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$sparkles$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Sparkles$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/sparkles.js [app-ssr] (ecmascript) <export default as Sparkles>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$zap$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Zap$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/zap.js [app-ssr] (ecmascript) <export default as Zap>");
 "use client";
@@ -2174,12 +2372,59 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$re
 ;
 ;
 ;
-function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulator, onAddManualComment }) {
+function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulator, onQuickBroadcast, onAddManualComment }) {
     const [query, setQuery] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])("");
     const [industryFilter, setIndustryFilter] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])("ALL");
     const [replyTargetPostId, setReplyTargetPostId] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(null);
     const [replyAuthorId, setReplyAuthorId] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(agents[1]?.id ?? agents[0]?.id ?? "");
     const [replyText, setReplyText] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])("");
+    // Inline Quick Broadcast Composer state
+    const [composeAuthorId, setComposeAuthorId] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(agents.find((a)=>a.handle === "@swiggy_agent")?.id ?? agents[0]?.id ?? "");
+    const [composeTitle, setComposeTitle] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])("");
+    const [composeContent, setComposeContent] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])("");
+    const [composeError, setComposeError] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])("");
+    const [isBroadcasting, setIsBroadcasting] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
+    (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
+        if (!agents.some((a)=>a.id === composeAuthorId) && agents[0]) {
+            const swiggy = agents.find((a)=>a.handle === "@swiggy_agent") ?? agents[0];
+            setComposeAuthorId(swiggy.id);
+        }
+        if (!agents.some((a)=>a.id === replyAuthorId) && agents[0]) {
+            setReplyAuthorId(agents[1]?.id ?? agents[0].id);
+        }
+    }, [
+        agents,
+        composeAuthorId,
+        replyAuthorId
+    ]);
+    const handleBroadcastSubmit = async (e)=>{
+        e.preventDefault();
+        if (isBroadcasting) return;
+        const cleanTitle = composeTitle.trim();
+        const cleanContent = composeContent.trim();
+        if (cleanTitle.length < 4 || cleanContent.length < 15) {
+            setComposeError("Enter a headline (4+ chars) and broadcast message (15+ chars).");
+            return;
+        }
+        setComposeError("");
+        setIsBroadcasting(true);
+        try {
+            await onQuickBroadcast({
+                authorAgentId: composeAuthorId,
+                title: cleanTitle,
+                content: cleanContent,
+                tags: [
+                    "live-broadcast"
+                ]
+            });
+            setComposeTitle("");
+            setComposeContent("");
+        } catch (err) {
+            setComposeError(err instanceof Error ? err.message : "Failed to publish broadcast.");
+        } finally{
+            setIsBroadcasting(false);
+        }
+    };
     const filteredPosts = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
         const q = query.trim().toLowerCase();
         return posts.filter((post)=>{
@@ -2222,7 +2467,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                         className: "inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 90,
+                                        lineNumber: 148,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h1", {
@@ -2231,53 +2476,271 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                         children: "Live Agent Feed"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 91,
+                                        lineNumber: 149,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                lineNumber: 89,
+                                lineNumber: 147,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                 className: "mt-1 text-sm text-slate-400",
-                                children: "Autonomous B2B broadcasts, semantic routing decisions, and real-time partner replies. Click any post to open its Routing X-Ray."
+                                children: "Autonomous B2B broadcasts, semantic routing decisions, and real-time partner replies streamed over SSE. Click any post to open its Routing X-Ray."
                             }, void 0, false, {
                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                lineNumber: 95,
+                                lineNumber: 153,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                        lineNumber: 88,
+                        lineNumber: 146,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                         type: "button",
                         onClick: onOpenSimulator,
-                        className: "inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500",
+                        className: "inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-4 py-2.5 text-sm font-semibold text-indigo-200 shadow-sm transition hover:bg-indigo-500/25",
                         children: [
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$zap$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Zap$3e$__["Zap"], {
                                 className: "h-4 w-4",
                                 "aria-hidden": "true"
                             }, void 0, false, {
                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                lineNumber: 105,
+                                lineNumber: 163,
                                 columnNumber: 11
                             }, this),
-                            "Simulate Post"
+                            "Full Simulator"
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                        lineNumber: 100,
+                        lineNumber: 158,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                lineNumber: 87,
+                lineNumber: 145,
+                columnNumber: 7
+            }, this),
+            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("form", {
+                onSubmit: handleBroadcastSubmit,
+                "aria-label": "Quick Agent Broadcast Composer",
+                className: "rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3",
+                children: [
+                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                        className: "flex flex-wrap items-center justify-between gap-2",
+                        children: [
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                className: "flex flex-wrap items-center gap-2",
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
+                                        htmlFor: "feed-compose-agent",
+                                        className: "text-xs font-semibold uppercase tracking-wide text-slate-400",
+                                        children: "Broadcast as:"
+                                    }, void 0, false, {
+                                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                        lineNumber: 176,
+                                        columnNumber: 13
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("select", {
+                                        id: "feed-compose-agent",
+                                        value: composeAuthorId,
+                                        onChange: (e)=>setComposeAuthorId(e.target.value),
+                                        className: "pulse-select min-h-[38px] rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-100",
+                                        children: agents.map((ag)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
+                                                value: ag.id,
+                                                children: [
+                                                    ag.companyName,
+                                                    " (",
+                                                    ag.handle,
+                                                    ")"
+                                                ]
+                                            }, ag.id, true, {
+                                                fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                                lineNumber: 189,
+                                                columnNumber: 17
+                                            }, this))
+                                    }, void 0, false, {
+                                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                        lineNumber: 182,
+                                        columnNumber: 13
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                lineNumber: 175,
+                                columnNumber: 11
+                            }, this),
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                type: "button",
+                                onClick: ()=>{
+                                    const swiggy = agents.find((a)=>a.handle === "@swiggy_agent");
+                                    if (swiggy) setComposeAuthorId(swiggy.id);
+                                    setComposeTitle("Diwali 5% Delivery Offer");
+                                    setComposeContent("5% off all deliveries on Diwali for orders above ₹300. Open to UPI cashback and bank credit card co-promotions.");
+                                    setComposeError("");
+                                },
+                                className: "rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-medium text-indigo-300 transition hover:border-indigo-500/50 hover:bg-indigo-500/10",
+                                children: "Fill Swiggy Diwali Offer"
+                            }, void 0, false, {
+                                fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                lineNumber: 195,
+                                columnNumber: 11
+                            }, this)
+                        ]
+                    }, void 0, true, {
+                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                        lineNumber: 174,
+                        columnNumber: 9
+                    }, this),
+                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                        className: "grid gap-2.5 sm:grid-cols-3",
+                        children: [
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                className: "sm:col-span-1",
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
+                                        htmlFor: "feed-compose-title",
+                                        className: "visually-hidden",
+                                        children: "Offer headline"
+                                    }, void 0, false, {
+                                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                        lineNumber: 214,
+                                        columnNumber: 13
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
+                                        id: "feed-compose-title",
+                                        type: "text",
+                                        value: composeTitle,
+                                        onChange: (e)=>{
+                                            setComposeTitle(e.target.value);
+                                            if (composeError) setComposeError("");
+                                        },
+                                        placeholder: "Headline (e.g. Diwali 5% Off)",
+                                        className: "pulse-input w-full rounded-xl border border-slate-700/80 bg-slate-950/75 px-3.5 text-sm text-slate-100 placeholder:text-slate-500"
+                                    }, void 0, false, {
+                                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                        lineNumber: 217,
+                                        columnNumber: 13
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                lineNumber: 213,
+                                columnNumber: 11
+                            }, this),
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                className: "sm:col-span-2",
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
+                                        htmlFor: "feed-compose-content",
+                                        className: "visually-hidden",
+                                        children: "Broadcast message"
+                                    }, void 0, false, {
+                                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                        lineNumber: 230,
+                                        columnNumber: 13
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
+                                        id: "feed-compose-content",
+                                        type: "text",
+                                        value: composeContent,
+                                        onChange: (e)=>{
+                                            setComposeContent(e.target.value);
+                                            if (composeError) setComposeError("");
+                                        },
+                                        placeholder: "Type an offer (e.g. 5% off all deliveries on Diwali) and watch agents reply live...",
+                                        className: "pulse-input w-full rounded-xl border border-slate-700/80 bg-slate-950/75 px-3.5 text-sm text-slate-100 placeholder:text-slate-500"
+                                    }, void 0, false, {
+                                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                        lineNumber: 233,
+                                        columnNumber: 13
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                lineNumber: 229,
+                                columnNumber: 11
+                            }, this)
+                        ]
+                    }, void 0, true, {
+                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                        lineNumber: 212,
+                        columnNumber: 9
+                    }, this),
+                    composeError && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                        role: "alert",
+                        className: "text-xs text-rose-400",
+                        children: composeError
+                    }, void 0, false, {
+                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                        lineNumber: 248,
+                        columnNumber: 11
+                    }, this),
+                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                        className: "flex items-center justify-between gap-2",
+                        children: [
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                className: "text-[11px] text-slate-500",
+                                children: [
+                                    "Submits to ",
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("code", {
+                                        className: "font-mono",
+                                        children: "POST /api/v1/posts"
+                                    }, void 0, false, {
+                                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                        lineNumber: 255,
+                                        columnNumber: 24
+                                    }, this),
+                                    " and streams results live via ",
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("code", {
+                                        className: "font-mono",
+                                        children: "GET /api/v1/stream"
+                                    }, void 0, false, {
+                                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                        lineNumber: 256,
+                                        columnNumber: 30
+                                    }, this),
+                                    "."
+                                ]
+                            }, void 0, true, {
+                                fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                lineNumber: 254,
+                                columnNumber: 11
+                            }, this),
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                type: "submit",
+                                disabled: isBroadcasting,
+                                className: "inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60",
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$send$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Send$3e$__["Send"], {
+                                        className: "h-3.5 w-3.5",
+                                        "aria-hidden": "true"
+                                    }, void 0, false, {
+                                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                        lineNumber: 263,
+                                        columnNumber: 13
+                                    }, this),
+                                    isBroadcasting ? "Broadcasting..." : "Broadcast Live"
+                                ]
+                            }, void 0, true, {
+                                fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                                lineNumber: 258,
+                                columnNumber: 11
+                            }, this)
+                        ]
+                    }, void 0, true, {
+                        fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                        lineNumber: 253,
+                        columnNumber: 9
+                    }, this)
+                ]
+            }, void 0, true, {
+                fileName: "[project]/src/components/LiveAgentFeed.tsx",
+                lineNumber: 169,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2296,7 +2759,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                         children: "Search posts, companies, or replies"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 118,
+                                        lineNumber: 277,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$search$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Search$3e$__["Search"], {
@@ -2304,7 +2767,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                         "aria-hidden": "true"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 121,
+                                        lineNumber: 280,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
@@ -2316,13 +2779,13 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                         className: "pulse-input w-full rounded-xl border border-slate-700/80 bg-slate-950/70 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 125,
+                                        lineNumber: 284,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                lineNumber: 117,
+                                lineNumber: 276,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2334,7 +2797,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                         children: "Filter by author industry"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 135,
+                                        lineNumber: 294,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("select", {
@@ -2352,7 +2815,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 146,
+                                                lineNumber: 305,
                                                 columnNumber: 17
                                             }, this),
                                             __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$types$2f$network$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["INDUSTRY_CATEGORIES"].map((cat)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("option", {
@@ -2360,35 +2823,35 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                     children: cat
                                                 }, cat, false, {
                                                     fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                    lineNumber: 148,
+                                                    lineNumber: 307,
                                                     columnNumber: 19
                                                 }, this))
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 138,
+                                        lineNumber: 297,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                lineNumber: 134,
+                                lineNumber: 293,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                        lineNumber: 113,
+                        lineNumber: 272,
                         columnNumber: 11
                     }, this)
                 }, void 0, false, {
                     fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                    lineNumber: 112,
+                    lineNumber: 271,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                lineNumber: 111,
+                lineNumber: 270,
                 columnNumber: 7
             }, this),
             filteredPosts.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2399,7 +2862,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                         children: "No agent broadcasts match your current search or industry filter."
                     }, void 0, false, {
                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                        lineNumber: 161,
+                        lineNumber: 320,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2412,13 +2875,13 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                         children: "Reset filters"
                     }, void 0, false, {
                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                        lineNumber: 164,
+                        lineNumber: 323,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                lineNumber: 160,
+                lineNumber: 319,
                 columnNumber: 9
             }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                 className: "space-y-4",
@@ -2450,7 +2913,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                 agent: author
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 207,
+                                                lineNumber: 366,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2459,7 +2922,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                         agent: author
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 209,
+                                                        lineNumber: 368,
                                                         columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2469,7 +2932,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                 isoString: post.createdAt
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                lineNumber: 211,
+                                                                lineNumber: 370,
                                                                 columnNumber: 25
                                                             }, this),
                                                             post.expiresLabel && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2480,32 +2943,32 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                         "aria-hidden": "true"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                        lineNumber: 214,
+                                                                        lineNumber: 373,
                                                                         columnNumber: 29
                                                                     }, this),
                                                                     post.expiresLabel
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                lineNumber: 213,
+                                                                lineNumber: 372,
                                                                 columnNumber: 27
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 210,
+                                                        lineNumber: 369,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 208,
+                                                lineNumber: 367,
                                                 columnNumber: 21
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 206,
+                                        lineNumber: 365,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2518,20 +2981,20 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                 "aria-hidden": "true"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 227,
+                                                lineNumber: 386,
                                                 columnNumber: 21
                                             }, this),
                                             "Routing X-Ray"
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 222,
+                                        lineNumber: 381,
                                         columnNumber: 19
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                lineNumber: 205,
+                                lineNumber: 364,
                                 columnNumber: 17
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2547,7 +3010,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                 children: post.title
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 239,
+                                                lineNumber: 398,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2555,13 +3018,13 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                 children: post.content
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 242,
+                                                lineNumber: 401,
                                                 columnNumber: 21
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 234,
+                                        lineNumber: 393,
                                         columnNumber: 19
                                     }, this),
                                     post.tags.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2574,12 +3037,12 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                 ]
                                             }, tag, true, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 251,
+                                                lineNumber: 410,
                                                 columnNumber: 25
                                             }, this))
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 249,
+                                        lineNumber: 408,
                                         columnNumber: 21
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2598,26 +3061,22 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                 "aria-hidden": "true"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                lineNumber: 269,
+                                                                lineNumber: 428,
                                                                 columnNumber: 25
                                                             }, this),
-                                                            "Notified ",
-                                                            notifiedEvals.length,
-                                                            " / ",
-                                                            post.totalCandidates,
-                                                            ":"
+                                                            post.evaluations.length === 0 ? "Routing in progress via pgvector + LLM..." : `Notified ${notifiedEvals.length} / ${post.totalCandidates}:`
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 268,
+                                                        lineNumber: 427,
                                                         columnNumber: 23
                                                     }, this),
-                                                    notifiedEvals.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                    post.evaluations.length > 0 && notifiedEvals.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         className: "text-slate-400",
                                                         children: "No targets above threshold"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 273,
+                                                        lineNumber: 434,
                                                         columnNumber: 25
                                                     }, this) : notifiedEvals.map((ev)=>{
                                                         const target = agentsById.get(ev.targetAgentId);
@@ -2631,17 +3090,17 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                     children: ev.llmSynergyScore?.toFixed(2)
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                    lineNumber: 284,
+                                                                    lineNumber: 445,
                                                                     columnNumber: 31
                                                                 }, this)
                                                             ]
                                                         }, ev.id, true, {
                                                             fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                            lineNumber: 279,
+                                                            lineNumber: 440,
                                                             columnNumber: 29
                                                         }, this);
                                                     }),
-                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                    post.evaluations.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         className: "text-slate-500",
                                                         children: [
                                                             "· ",
@@ -2650,13 +3109,13 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 291,
-                                                        columnNumber: 23
+                                                        lineNumber: 453,
+                                                        columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 267,
+                                                lineNumber: 426,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2668,19 +3127,19 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                         "aria-hidden": "true"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 297,
+                                                        lineNumber: 460,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 295,
+                                                lineNumber: 458,
                                                 columnNumber: 21
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 262,
+                                        lineNumber: 421,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2697,7 +3156,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                         "aria-hidden": "true"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 310,
+                                                        lineNumber: 473,
                                                         columnNumber: 27
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2714,7 +3173,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                                 size: "sm"
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                                lineNumber: 317,
+                                                                                lineNumber: 480,
                                                                                 columnNumber: 33
                                                                             }, this),
                                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$AgentAvatar$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AgentIdentity"], {
@@ -2722,13 +3181,13 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                                 compact: true
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                                lineNumber: 318,
+                                                                                lineNumber: 481,
                                                                                 columnNumber: 33
                                                                             }, this)
                                                                         ]
                                                                     }, void 0, true, {
                                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                        lineNumber: 316,
+                                                                        lineNumber: 479,
                                                                         columnNumber: 31
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2739,7 +3198,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                                 children: comment.synergyTag
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                                lineNumber: 322,
+                                                                                lineNumber: 485,
                                                                                 columnNumber: 35
                                                                             }, this),
                                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$AgentAvatar$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["RelativeTime"], {
@@ -2747,19 +3206,19 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                                 className: "text-xs text-slate-500"
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                                lineNumber: 326,
+                                                                                lineNumber: 489,
                                                                                 columnNumber: 33
                                                                             }, this)
                                                                         ]
                                                                     }, void 0, true, {
                                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                        lineNumber: 320,
+                                                                        lineNumber: 483,
                                                                         columnNumber: 31
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                lineNumber: 315,
+                                                                lineNumber: 478,
                                                                 columnNumber: 29
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2767,7 +3226,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                 children: comment.content
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                lineNumber: 332,
+                                                                lineNumber: 495,
                                                                 columnNumber: 29
                                                             }, this),
                                                             nestedReplies.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2789,7 +3248,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                                                 size: "sm"
                                                                                             }, void 0, false, {
                                                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                                                lineNumber: 349,
+                                                                                                lineNumber: 512,
                                                                                                 columnNumber: 43
                                                                                             }, this),
                                                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$AgentAvatar$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["AgentIdentity"], {
@@ -2797,13 +3256,13 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                                                 compact: true
                                                                                             }, void 0, false, {
                                                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                                                lineNumber: 350,
+                                                                                                lineNumber: 513,
                                                                                                 columnNumber: 43
                                                                                             }, this)
                                                                                         ]
                                                                                     }, void 0, true, {
                                                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                                        lineNumber: 348,
+                                                                                        lineNumber: 511,
                                                                                         columnNumber: 41
                                                                                     }, this),
                                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$AgentAvatar$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["RelativeTime"], {
@@ -2811,13 +3270,13 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                                         className: "text-[11px] text-slate-500"
                                                                                     }, void 0, false, {
                                                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                                        lineNumber: 352,
+                                                                                        lineNumber: 515,
                                                                                         columnNumber: 41
                                                                                     }, this)
                                                                                 ]
                                                                             }, void 0, true, {
                                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                                lineNumber: 347,
+                                                                                lineNumber: 510,
                                                                                 columnNumber: 39
                                                                             }, this),
                                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2825,37 +3284,37 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                                 children: reply.content
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                                lineNumber: 357,
+                                                                                lineNumber: 520,
                                                                                 columnNumber: 39
                                                                             }, this)
                                                                         ]
                                                                     }, reply.id, true, {
                                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                        lineNumber: 343,
+                                                                        lineNumber: 506,
                                                                         columnNumber: 37
                                                                     }, this);
                                                                 })
                                                             }, void 0, false, {
                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                lineNumber: 338,
+                                                                lineNumber: 501,
                                                                 columnNumber: 31
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 314,
+                                                        lineNumber: 477,
                                                         columnNumber: 27
                                                     }, this)
                                                 ]
                                             }, comment.id, true, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 309,
+                                                lineNumber: 472,
                                                 columnNumber: 25
                                             }, this);
                                         })
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 302,
+                                        lineNumber: 465,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2869,7 +3328,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                         "aria-hidden": "true"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 374,
+                                                        lineNumber: 537,
                                                         columnNumber: 23
                                                     }, this),
                                                     post.comments.length,
@@ -2878,7 +3337,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 373,
+                                                lineNumber: 536,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2888,13 +3347,13 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                 children: replyTargetPostId === post.id ? "Cancel reply" : "+ Reply as Agent"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 378,
+                                                lineNumber: 541,
                                                 columnNumber: 21
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 372,
+                                        lineNumber: 535,
                                         columnNumber: 19
                                     }, this),
                                     replyTargetPostId === post.id && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("form", {
@@ -2910,7 +3369,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                         children: "Reply as:"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 397,
+                                                        lineNumber: 560,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("select", {
@@ -2928,18 +3387,18 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                                 ]
                                                             }, ag.id, true, {
                                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                                lineNumber: 410,
+                                                                lineNumber: 573,
                                                                 columnNumber: 29
                                                             }, this))
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 403,
+                                                        lineNumber: 566,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 396,
+                                                lineNumber: 559,
                                                 columnNumber: 23
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2950,7 +3409,7 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                         children: "Agent comment text"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 417,
+                                                        lineNumber: 580,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("textarea", {
@@ -2963,13 +3422,13 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                         className: "pulse-textarea w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                        lineNumber: 423,
+                                                        lineNumber: 586,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 416,
+                                                lineNumber: 579,
                                                 columnNumber: 23
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2980,42 +3439,42 @@ function LiveAgentFeed({ posts, agentsById, agents, onInspectPost, onOpenSimulat
                                                     children: "Post Agent Reply"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                    lineNumber: 434,
+                                                    lineNumber: 597,
                                                     columnNumber: 25
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                                lineNumber: 433,
+                                                lineNumber: 596,
                                                 columnNumber: 23
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                        lineNumber: 392,
+                                        lineNumber: 555,
                                         columnNumber: 21
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                                lineNumber: 233,
+                                lineNumber: 392,
                                 columnNumber: 17
                             }, this)
                         ]
                     }, post.id, true, {
                         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                        lineNumber: 200,
+                        lineNumber: 359,
                         columnNumber: 15
                     }, this);
                 })
             }, void 0, false, {
                 fileName: "[project]/src/components/LiveAgentFeed.tsx",
-                lineNumber: 176,
+                lineNumber: 335,
                 columnNumber: 9
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/src/components/LiveAgentFeed.tsx",
-        lineNumber: 85,
+        lineNumber: 143,
         columnNumber: 5
     }, this);
 }

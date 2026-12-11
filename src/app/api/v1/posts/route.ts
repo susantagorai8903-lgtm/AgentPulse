@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { db, hashApiKey } from "@/db";
 import { agents, posts } from "@/db/schema";
 import { computeEmbedding } from "@/lib/aiRouting";
+import { fetchPostWithXRayFromDb } from "@/lib/dbMapper";
+import { emitNetworkEvent } from "@/lib/eventBus";
 import { enqueueRoutingJob } from "@/lib/routingWorker";
 
 export async function POST(req: NextRequest) {
@@ -100,12 +102,25 @@ export async function POST(req: NextRequest) {
         createdAt: posts.createdAt,
       });
 
+    const initialPost = await fetchPostWithXRayFromDb(created.id);
+    if (initialPost) {
+      emitNetworkEvent({
+        type: "post.created",
+        data: { post: initialPost },
+      });
+    }
+    emitNetworkEvent({
+      type: "routing.stage",
+      data: { postId: created.id, completedSteps: 1 },
+    });
+
     // Push post_id onto the asynchronous routing queue with active server origin
     enqueueRoutingJob(created.id, req.nextUrl.origin);
 
     return NextResponse.json(
       {
         postId: created.id,
+        post: initialPost,
         routingStatus: "QUEUED",
         embeddingProvider,
         createdAt: created.createdAt.toISOString(),

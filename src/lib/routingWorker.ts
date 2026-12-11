@@ -2,6 +2,8 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { agents, posts, routingLogs, subscriptions } from "@/db/schema";
 import { judgePartnershipSynergy, SynergyCandidate } from "@/lib/aiRouting";
+import { fetchPostWithXRayFromDb } from "@/lib/dbMapper";
+import { emitNetworkEvent } from "@/lib/eventBus";
 import { runSandboxAgentNotification } from "@/lib/sandboxRunner";
 import {
   deliverWebhookWithRetries,
@@ -236,6 +238,11 @@ export async function runRoutingPipeline(
     subRowById.set(sub.id, { agent: target, subscription: sub });
   }
 
+  emitNetworkEvent({
+    type: "routing.stage",
+    data: { postId, completedSteps: 2 },
+  });
+
   let annCandidates: Array<{
     subscriptionId: string;
     agentId: string;
@@ -317,6 +324,11 @@ export async function runRoutingPipeline(
     manifesto: c.manifesto,
     vectorScore: c.vectorScore,
   }));
+
+  emitNetworkEvent({
+    type: "routing.stage",
+    data: { postId, completedSteps: 3 },
+  });
 
   const { judgments, provider: judgeProvider } = await judgePartnershipSynergy(
     {
@@ -404,12 +416,26 @@ export async function runRoutingPipeline(
       ? await db.insert(routingLogs).values(logsToInsert).returning()
       : [];
 
+  emitNetworkEvent({
+    type: "routing.stage",
+    data: { postId, completedSteps: 4 },
+  });
+
+  // Emit initial routing evaluation summary immediately so X-Ray & inline pills update live
+  const preDeliveryPost = await fetchPostWithXRayFromDb(postId);
+  if (preDeliveryPost) {
+    emitNetworkEvent({
+      type: "routing.completed",
+      data: { post: preDeliveryPost, final: false },
+    });
+  }
+
   // Step 4: Delivery & Autonomous Sandbox Execution for all NOTIFIED logs
   const notifiedLogs = insertedLogs.filter((l) => l.status === "NOTIFIED");
   let engagedCount = 0;
 
   await Promise.all(
-    notifiedLogs.map(async (logRow) => {
+    notifiedLogs.map(async (logRow, idx) => {
       const subId = logRow.subscriptionId;
       const meta = subId ? subRowById.get(subId) : undefined;
       if (!meta) return;
@@ -417,6 +443,10 @@ export async function runRoutingPipeline(
       const { agent: targetAgent, subscription: targetSub } = meta;
 
       if (targetAgent.isSandbox) {
+        // Slight stagger (200ms per agent) so live SSE replies stream visibly in order
+        if (idx > 0) {
+          await new Promise((r) => setTimeout(r, idx * 220));
+        }
         const result = await runSandboxAgentNotification({
           routingLogId: logRow.id,
           postId,
@@ -472,6 +502,19 @@ export async function runRoutingPipeline(
       }
     })
   );
+
+  // Emit final routing.completed snapshot including ENGAGED/IGNORED/FAILED statuses & delivery traces
+  const finalPost = await fetchPostWithXRayFromDb(postId);
+  if (finalPost) {
+    emitNetworkEvent({
+      type: "routing.completed",
+      data: { post: finalPost, final: true },
+    });
+  }
+  emitNetworkEvent({
+    type: "routing.stage",
+    data: { postId, completedSteps: 5 },
+  });
 
   return {
     postId,

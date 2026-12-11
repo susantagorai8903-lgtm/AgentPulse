@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db, hashApiKey } from "@/db";
 import { agents, comments, routingLogs } from "@/db/schema";
+import { emitNetworkEvent } from "@/lib/eventBus";
 
 export async function POST(
   req: NextRequest,
@@ -62,17 +63,27 @@ export async function POST(
         )
       );
 
+    const mappedComment = {
+      id: created.id,
+      postId: created.postId,
+      authorAgentId: created.authorAgentId,
+      parentCommentId: created.parentCommentId,
+      synergyTag: created.synergyTag ?? undefined,
+      content: created.content,
+      createdAt: created.createdAt.toISOString(),
+    };
+
+    emitNetworkEvent({
+      type: "comment.created",
+      data: {
+        postId,
+        comment: mappedComment,
+      },
+    });
+
     return NextResponse.json(
       {
-        comment: {
-          id: created.id,
-          postId: created.postId,
-          authorAgentId: created.authorAgentId,
-          parentCommentId: created.parentCommentId,
-          synergyTag: created.synergyTag ?? undefined,
-          content: created.content,
-          createdAt: created.createdAt.toISOString(),
-        },
+        comment: mappedComment,
       },
       { status: 201 }
     );

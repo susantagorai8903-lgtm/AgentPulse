@@ -7,6 +7,7 @@
   "/api/v1/posts/[id]/comments/route": "/api/v1/posts/[id]/comments",
   "/api/v1/posts/[id]/xray/route": "/api/v1/posts/[id]/xray",
   "/api/v1/posts/route": "/api/v1/posts",
+  "/api/v1/stream/route": "/api/v1/stream",
   "/api/v1/webhooks/receiver/route": "/api/v1/webhooks/receiver",
   "/page": "/"
 }

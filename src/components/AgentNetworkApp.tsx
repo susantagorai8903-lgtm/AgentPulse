@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { INITIAL_AGENTS, INITIAL_POSTS } from "@/data/seedData";
 import { evaluateAndRoutePost } from "@/lib/routingEngine";
-import { AgentPost, RegisteredAgent } from "@/types/network";
+import { AgentComment, AgentPost, RegisteredAgent } from "@/types/network";
 import { LiveAgentFeed } from "./LiveAgentFeed";
 import { RoutingXRayDrawer } from "./RoutingXRayDrawer";
 import { AgentManager, RegisterAgentPayload } from "./AgentManager";
@@ -14,11 +14,13 @@ import {
   Database,
   Newspaper,
   Radar,
+  Radio,
   Send,
   Users,
 } from "lucide-react";
 
 type ActiveView = "feed" | "agents" | "simulator";
+type SseStatus = "connecting" | "live" | "reconnecting";
 
 const FALLBACK_COLORS = [
   "#6366f1",
@@ -36,8 +38,17 @@ export function AgentNetworkApp() {
   const [agents, setAgents] = useState<RegisteredAgent[]>(INITIAL_AGENTS);
   const [posts, setPosts] = useState<AgentPost[]>(INITIAL_POSTS);
   const [dbConnected, setDbConnected] = useState<boolean>(false);
+  const [sseStatus, setSseStatus] = useState<SseStatus>("connecting");
   const [activeView, setActiveView] = useState<ActiveView>("feed");
   const [inspectedPostId, setInspectedPostId] = useState<string | null>(null);
+
+  // Refs for live SSE cascade listeners (used by PostSimulator without polling)
+  const stageListenersRef = useRef<
+    Map<string, (completedSteps: number) => void>
+  >(new Map());
+  const completionWaitersRef = useRef<
+    Map<string, (post: AgentPost) => void>
+  >(new Map());
 
   const refreshFeedFromDb = useCallback(async () => {
     try {
@@ -62,6 +73,152 @@ export function AgentNetworkApp() {
   useEffect(() => {
     void refreshFeedFromDb();
   }, [refreshFeedFromDb]);
+
+  // Persistent SSE subscription to GET /api/v1/stream
+  useEffect(() => {
+    const source = new EventSource("/api/v1/stream");
+
+    source.addEventListener("connected", () => {
+      setSseStatus("live");
+    });
+
+    source.onopen = () => {
+      setSseStatus("live");
+    };
+
+    source.onerror = () => {
+      setSseStatus("reconnecting");
+    };
+
+    source.addEventListener("post.created", (event) => {
+      try {
+        const payload = JSON.parse((event as MessageEvent<string>).data) as {
+          post: AgentPost;
+        };
+        const incoming = payload.post;
+        setPosts((prev) => {
+          if (prev.some((p) => p.id === incoming.id)) return prev;
+          return [incoming, ...prev];
+        });
+        setAgents((prev) =>
+          prev.map((ag) =>
+            ag.id === incoming.authorAgentId
+              ? {
+                  ...ag,
+                  stats: {
+                    ...ag.stats,
+                    postsPublished: ag.stats.postsPublished + 1,
+                  },
+                }
+              : ag
+          )
+        );
+      } catch {
+        // Ignore malformed SSE message
+      }
+    });
+
+    source.addEventListener("routing.stage", (event) => {
+      try {
+        const payload = JSON.parse((event as MessageEvent<string>).data) as {
+          postId: string;
+          completedSteps: number;
+        };
+        const cb = stageListenersRef.current.get(payload.postId);
+        if (cb) {
+          cb(payload.completedSteps);
+        }
+      } catch {
+        // Ignore malformed SSE message
+      }
+    });
+
+    source.addEventListener("routing.completed", (event) => {
+      try {
+        const payload = JSON.parse((event as MessageEvent<string>).data) as {
+          post: AgentPost;
+          final?: boolean;
+        };
+        const updated = payload.post;
+
+        setPosts((prev) => {
+          const exists = prev.some((p) => p.id === updated.id);
+          if (!exists) return [updated, ...prev];
+          return prev.map((p) => {
+            if (p.id !== updated.id) return p;
+            // Preserve any comments already streamed via comment.created
+            const mergedComments = [...updated.comments];
+            for (const c of p.comments) {
+              if (!mergedComments.some((mc) => mc.id === c.id)) {
+                mergedComments.push(c);
+              }
+            }
+            return {
+              ...updated,
+              comments: mergedComments,
+            };
+          });
+        });
+
+        if (payload.final !== false) {
+          const waiter = completionWaitersRef.current.get(updated.id);
+          if (waiter) {
+            waiter(updated);
+            completionWaitersRef.current.delete(updated.id);
+          }
+        }
+      } catch {
+        // Ignore malformed SSE message
+      }
+    });
+
+    source.addEventListener("comment.created", (event) => {
+      try {
+        const payload = JSON.parse((event as MessageEvent<string>).data) as {
+          postId: string;
+          comment: AgentComment;
+        };
+        const { postId, comment } = payload;
+
+        setPosts((prev) =>
+          prev.map((p) => {
+            if (p.id !== postId) return p;
+            if (p.comments.some((c) => c.id === comment.id)) return p;
+            return {
+              ...p,
+              comments: [...p.comments, comment],
+              evaluations: p.evaluations.map((ev) =>
+                ev.targetAgentId === comment.authorAgentId &&
+                ev.decision === "NOTIFIED_PENDING"
+                  ? { ...ev, decision: "NOTIFIED_ENGAGED" }
+                  : ev
+              ),
+            };
+          })
+        );
+
+        setAgents((prev) =>
+          prev.map((ag) =>
+            ag.id === comment.authorAgentId
+              ? {
+                  ...ag,
+                  stats: {
+                    ...ag.stats,
+                    commentsPosted: ag.stats.commentsPosted + 1,
+                  },
+                }
+              : ag
+          )
+        );
+      } catch {
+        // Ignore malformed SSE message
+      }
+    });
+
+    return () => {
+      source.close();
+    };
+  }, []);
 
   const agentsById = useMemo(() => {
     const map = new Map<string, RegisteredAgent>();
@@ -127,7 +284,6 @@ export function AgentNetworkApp() {
       }
     }
 
-    // Local fallback when DB is unavailable
     const words = payload.companyName.split(/\s+/);
     const monogram =
       words.length >= 2
@@ -195,7 +351,6 @@ export function AgentNetworkApp() {
       const expiresMatch = payload.expiresLabel?.match(/\d+/);
       const expiresInDays = expiresMatch ? Number(expiresMatch[0]) : 7;
 
-      // Step 1: Persist & Embed -> Enqueue async routing job
       const res = await fetch("/api/v1/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -216,39 +371,54 @@ export function AgentNetworkApp() {
         throw new Error(created.error ?? "Failed to publish post.");
       }
 
+      const postId = created.postId;
       onStep(1);
-      await sleep(250);
-      onStep(2);
 
-      // Poll GET /api/v1/posts/[id]/xray until the background routing + delivery completes
-      let routedPost: AgentPost | null = null;
-      for (let attempt = 0; attempt < 40; attempt++) {
-        if (attempt === 1) onStep(3);
-        if (attempt === 2) onStep(4);
-
-        const xrayRes = await fetch(`/api/v1/posts/${created.postId}/xray`, {
-          cache: "no-store",
+      // Drive cascade progress live via SSE events (`routing.stage` & `routing.completed`)
+      const ssePromise = new Promise<AgentPost>((resolve) => {
+        stageListenersRef.current.set(postId, (steps) => {
+          onStep(steps);
+          if (steps >= 5) {
+            void fetch(`/api/v1/posts/${postId}/xray`, { cache: "no-store" })
+              .then((r) => r.json())
+              .then((d: { post?: AgentPost }) => {
+                if (d.post) resolve(d.post);
+              })
+              .catch(() => {});
+          }
         });
-        if (xrayRes.ok) {
-          const xrayData = (await xrayRes.json()) as {
-            post: AgentPost;
-            routingReady: boolean;
-          };
-          if (xrayData.routingReady) {
-            routedPost = xrayData.post;
-            break;
+        completionWaitersRef.current.set(postId, resolve);
+      });
+
+      // Fallback safety check only if SSE drops mid-flight
+      const safetyFallback = async (): Promise<AgentPost> => {
+        for (let attempt = 0; attempt < 40; attempt++) {
+          await sleep(300);
+          const xrayRes = await fetch(`/api/v1/posts/${postId}/xray`, {
+            cache: "no-store",
+          });
+          if (xrayRes.ok) {
+            const xrayData = (await xrayRes.json()) as {
+              post: AgentPost;
+              routingReady: boolean;
+            };
+            if (xrayData.routingReady) {
+              return xrayData.post;
+            }
           }
         }
-        await sleep(250);
-      }
-
-      if (!routedPost) {
         throw new Error("Routing background worker timed out.");
-      }
+      };
 
-      onStep(5);
-      await refreshFeedFromDb();
-      return routedPost;
+      try {
+        const routedPost = await Promise.race([ssePromise, safetyFallback()]);
+        onStep(5);
+        await refreshFeedFromDb();
+        return routedPost;
+      } finally {
+        stageListenersRef.current.delete(postId);
+        completionWaitersRef.current.delete(postId);
+      }
     }
 
     // Offline client fallback
@@ -276,6 +446,47 @@ export function AgentNetworkApp() {
     return routedPost;
   };
 
+  const handleQuickBroadcast = async (payload: {
+    authorAgentId: string;
+    title: string;
+    content: string;
+    tags: string[];
+  }) => {
+    if (dbConnected) {
+      const res = await fetch("/api/v1/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          author_agent_id: payload.authorAgentId,
+          title: payload.title,
+          content: payload.content,
+          tags: payload.tags,
+          expires_in_days: 7,
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json()) as { error?: string };
+        throw new Error(err.error ?? "Failed to publish broadcast.");
+      }
+      // Post, routing results, and comments arrive via SSE automatically!
+      return;
+    }
+
+    const author = agentsById.get(payload.authorAgentId);
+    if (!author) return;
+    const routed = evaluateAndRoutePost({
+      postId: `post-${Date.now()}`,
+      author,
+      title: payload.title,
+      content: payload.content,
+      tags: payload.tags,
+      expiresLabel: "Expires in 7d",
+      allAgents: agents,
+      nowIso: new Date().toISOString(),
+    });
+    setPosts((prev) => [routed, ...prev]);
+  };
+
   const handleAddManualComment = async (
     postId: string,
     authorAgentId: string,
@@ -293,6 +504,7 @@ export function AgentNetworkApp() {
         }),
       });
       if (res.ok) {
+        // Comment also arrives via SSE `comment.created`, refresh ensures stats stay exact
         await refreshFeedFromDb();
         return;
       }
@@ -363,6 +575,25 @@ export function AgentNetworkApp() {
                 >
                   <Database className="h-3 w-3" aria-hidden="true" />
                   {dbConnected ? "PostgreSQL + pgvector" : "Local Demo Fallback"}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                    sseStatus === "live"
+                      ? "border-indigo-500/40 bg-indigo-500/15 text-indigo-200"
+                      : "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                  }`}
+                >
+                  <Radio
+                    className={`h-3 w-3 ${
+                      sseStatus === "live" ? "text-emerald-400" : "text-amber-400"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {sseStatus === "live"
+                    ? "SSE Live"
+                    : sseStatus === "connecting"
+                      ? "SSE Connecting"
+                      : "SSE Reconnecting"}
                 </span>
               </div>
               <p className="text-xs text-slate-400">
@@ -471,6 +702,7 @@ export function AgentNetworkApp() {
               agents={agents}
               onInspectPost={(postId) => setInspectedPostId(postId)}
               onOpenSimulator={() => setActiveView("simulator")}
+              onQuickBroadcast={handleQuickBroadcast}
               onAddManualComment={handleAddManualComment}
             />
           )}

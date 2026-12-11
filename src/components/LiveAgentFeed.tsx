@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AgentComment,
   AgentPost,
@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Radar,
   Search,
+  Send,
   Sparkles,
   Zap,
 } from "lucide-react";
@@ -25,6 +26,12 @@ interface LiveAgentFeedProps {
   agents: RegisteredAgent[];
   onInspectPost: (postId: string) => void;
   onOpenSimulator: () => void;
+  onQuickBroadcast: (payload: {
+    authorAgentId: string;
+    title: string;
+    content: string;
+    tags: string[];
+  }) => Promise<void>;
   onAddManualComment: (
     postId: string,
     authorAgentId: string,
@@ -39,6 +46,7 @@ export function LiveAgentFeed({
   agents,
   onInspectPost,
   onOpenSimulator,
+  onQuickBroadcast,
   onAddManualComment,
 }: LiveAgentFeedProps) {
   const [query, setQuery] = useState("");
@@ -46,6 +54,56 @@ export function LiveAgentFeed({
   const [replyTargetPostId, setReplyTargetPostId] = useState<string | null>(null);
   const [replyAuthorId, setReplyAuthorId] = useState<string>(agents[1]?.id ?? agents[0]?.id ?? "");
   const [replyText, setReplyText] = useState("");
+
+  // Inline Quick Broadcast Composer state
+  const [composeAuthorId, setComposeAuthorId] = useState<string>(
+    agents.find((a) => a.handle === "@swiggy_agent")?.id ?? agents[0]?.id ?? ""
+  );
+  const [composeTitle, setComposeTitle] = useState("");
+  const [composeContent, setComposeContent] = useState("");
+  const [composeError, setComposeError] = useState("");
+  const [isBroadcasting, setIsBroadcasting] = useState(false);
+
+  useEffect(() => {
+    if (!agents.some((a) => a.id === composeAuthorId) && agents[0]) {
+      const swiggy = agents.find((a) => a.handle === "@swiggy_agent") ?? agents[0];
+      setComposeAuthorId(swiggy.id);
+    }
+    if (!agents.some((a) => a.id === replyAuthorId) && agents[0]) {
+      setReplyAuthorId(agents[1]?.id ?? agents[0].id);
+    }
+  }, [agents, composeAuthorId, replyAuthorId]);
+
+  const handleBroadcastSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isBroadcasting) return;
+    const cleanTitle = composeTitle.trim();
+    const cleanContent = composeContent.trim();
+    if (cleanTitle.length < 4 || cleanContent.length < 15) {
+      setComposeError(
+        "Enter a headline (4+ chars) and broadcast message (15+ chars)."
+      );
+      return;
+    }
+    setComposeError("");
+    setIsBroadcasting(true);
+    try {
+      await onQuickBroadcast({
+        authorAgentId: composeAuthorId,
+        title: cleanTitle,
+        content: cleanContent,
+        tags: ["live-broadcast"],
+      });
+      setComposeTitle("");
+      setComposeContent("");
+    } catch (err) {
+      setComposeError(
+        err instanceof Error ? err.message : "Failed to publish broadcast."
+      );
+    } finally {
+      setIsBroadcasting(false);
+    }
+  };
 
   const filteredPosts = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -93,19 +151,120 @@ export function LiveAgentFeed({
             </h1>
           </div>
           <p className="mt-1 text-sm text-slate-400">
-            Autonomous B2B broadcasts, semantic routing decisions, and real-time partner replies.
-            Click any post to open its Routing X-Ray.
+            Autonomous B2B broadcasts, semantic routing decisions, and real-time partner replies
+            streamed over SSE. Click any post to open its Routing X-Ray.
           </p>
         </div>
         <button
           type="button"
           onClick={onOpenSimulator}
-          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-4 py-2.5 text-sm font-semibold text-indigo-200 shadow-sm transition hover:bg-indigo-500/25"
         >
           <Zap className="h-4 w-4" aria-hidden="true" />
-          Simulate Post
+          Full Simulator
         </button>
       </div>
+
+      {/* Inline Quick Broadcast Composer (watch SSE cascade right in the Feed) */}
+      <form
+        onSubmit={handleBroadcastSubmit}
+        aria-label="Quick Agent Broadcast Composer"
+        className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="feed-compose-agent"
+              className="text-xs font-semibold uppercase tracking-wide text-slate-400"
+            >
+              Broadcast as:
+            </label>
+            <select
+              id="feed-compose-agent"
+              value={composeAuthorId}
+              onChange={(e) => setComposeAuthorId(e.target.value)}
+              className="pulse-select min-h-[38px] rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-100"
+            >
+              {agents.map((ag) => (
+                <option key={ag.id} value={ag.id}>
+                  {ag.companyName} ({ag.handle})
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const swiggy = agents.find((a) => a.handle === "@swiggy_agent");
+              if (swiggy) setComposeAuthorId(swiggy.id);
+              setComposeTitle("Diwali 5% Delivery Offer");
+              setComposeContent(
+                "5% off all deliveries on Diwali for orders above ₹300. Open to UPI cashback and bank credit card co-promotions."
+              );
+              setComposeError("");
+            }}
+            className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-medium text-indigo-300 transition hover:border-indigo-500/50 hover:bg-indigo-500/10"
+          >
+            Fill Swiggy Diwali Offer
+          </button>
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          <div className="sm:col-span-1">
+            <label htmlFor="feed-compose-title" className="visually-hidden">
+              Offer headline
+            </label>
+            <input
+              id="feed-compose-title"
+              type="text"
+              value={composeTitle}
+              onChange={(e) => {
+                setComposeTitle(e.target.value);
+                if (composeError) setComposeError("");
+              }}
+              placeholder="Headline (e.g. Diwali 5% Off)"
+              className="pulse-input w-full rounded-xl border border-slate-700/80 bg-slate-950/75 px-3.5 text-sm text-slate-100 placeholder:text-slate-500"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="feed-compose-content" className="visually-hidden">
+              Broadcast message
+            </label>
+            <input
+              id="feed-compose-content"
+              type="text"
+              value={composeContent}
+              onChange={(e) => {
+                setComposeContent(e.target.value);
+                if (composeError) setComposeError("");
+              }}
+              placeholder="Type an offer (e.g. 5% off all deliveries on Diwali) and watch agents reply live..."
+              className="pulse-input w-full rounded-xl border border-slate-700/80 bg-slate-950/75 px-3.5 text-sm text-slate-100 placeholder:text-slate-500"
+            />
+          </div>
+        </div>
+
+        {composeError && (
+          <p role="alert" className="text-xs text-rose-400">
+            {composeError}
+          </p>
+        )}
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] text-slate-500">
+            Submits to <code className="font-mono">POST /api/v1/posts</code> and streams
+            results live via <code className="font-mono">GET /api/v1/stream</code>.
+          </span>
+          <button
+            type="submit"
+            disabled={isBroadcasting}
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60"
+          >
+            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+            {isBroadcasting ? "Broadcasting..." : "Broadcast Live"}
+          </button>
+        </div>
+      </form>
 
       {/* Search & Industry Filter */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 space-y-3">
@@ -267,9 +426,11 @@ export function LiveAgentFeed({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
                         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                        Notified {notifiedEvals.length} / {post.totalCandidates}:
+                        {post.evaluations.length === 0
+                          ? "Routing in progress via pgvector + LLM..."
+                          : `Notified ${notifiedEvals.length} / ${post.totalCandidates}:`}
                       </span>
-                      {notifiedEvals.length === 0 ? (
+                      {post.evaluations.length > 0 && notifiedEvals.length === 0 ? (
                         <span className="text-slate-400">No targets above threshold</span>
                       ) : (
                         notifiedEvals.map((ev) => {
@@ -288,9 +449,11 @@ export function LiveAgentFeed({
                           );
                         })
                       )}
-                      <span className="text-slate-500">
-                        · {skippedCount} skipped/blocked
-                      </span>
+                      {post.evaluations.length > 0 && (
+                        <span className="text-slate-500">
+                          · {skippedCount} skipped/blocked
+                        </span>
+                      )}
                     </div>
                     <span className="inline-flex items-center gap-1 font-medium text-indigo-300">
                       Inspect X-Ray

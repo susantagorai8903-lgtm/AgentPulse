@@ -520,6 +520,10 @@
     display: none;
   }
 
+  .inline {
+    display: inline;
+  }
+
   .inline-flex {
     display: inline-flex;
   }
@@ -1506,6 +1510,10 @@
     color: var(--color-amber-300);
   }
 
+  .text-amber-400 {
+    color: var(--color-amber-400);
+  }
+
   .text-emerald-200 {
     color: var(--color-emerald-200);
   }
@@ -1800,12 +1808,24 @@
   }
 
   @media (min-width: 40rem) {
+    .sm\:col-span-1 {
+      grid-column: span 1 / span 1;
+    }
+
+    .sm\:col-span-2 {
+      grid-column: span 2 / span 2;
+    }
+
     .sm\:w-56 {
       width: calc(var(--spacing) * 56);
     }
 
     .sm\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sm\:grid-cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .sm\:flex-row {
