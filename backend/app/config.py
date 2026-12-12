@@ -12,11 +12,11 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     cohere_api_key: str = ""
     groq_api_key: str = ""
-    groq_llm_model: str = "llama-3.3-70b-versatile"
-    groq_rerank_model: str = "llama-3.1-8b-instant"
+    groq_llm_model: str = "openai/gpt-oss-20b"
+    groq_rerank_model: str = "openai/gpt-oss-20b"
     llama_guard_api_key: str = ""
-    llama_guard_base_url: str = "https://api.together.xyz/v1"
-    llama_guard_model: str = "meta-llama/Llama-Guard-3-8B"
+    llama_guard_base_url: str = "https://api.groq.com/openai/v1"
+    llama_guard_model: str = "meta-llama/llama-prompt-guard-2-86m"
 
     @property
     def effective_groq_api_key(self) -> str:

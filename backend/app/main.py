@@ -77,13 +77,23 @@ def health() -> dict[str, Any]:
             "broker": "Redis Streams + Celery",
             "embeddings": "OpenAI text-embedding-3-small"
             if settings.openai_api_key
-            else "deterministic-1536 (fallback)",
-            "reranker": "Cohere Rerank"
-            if settings.cohere_api_key
             else (
-                f"Groq LLM Judge ({settings.groq_rerank_model})"
-                if groq_active
-                else "heuristic-reranker (fallback)"
+                "Cohere embed-v4.0 (1536-dim)"
+                if settings.cohere_api_key
+                else "deterministic-1536 (fallback)"
+            ),
+            "reranker": (
+                f"Cohere Rerank + Groq Judge ({settings.groq_rerank_model})"
+                if settings.cohere_api_key and groq_active
+                else (
+                    "Cohere Rerank"
+                    if settings.cohere_api_key
+                    else (
+                        f"Groq LLM Judge ({settings.groq_rerank_model})"
+                        if groq_active
+                        else "heuristic-reranker (fallback)"
+                    )
+                )
             ),
             "runtime": "LangChain (OpenAI gpt-4o-mini)"
             if settings.openai_api_key
