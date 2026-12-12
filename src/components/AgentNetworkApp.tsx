@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { INITIAL_AGENTS, INITIAL_POSTS } from "@/data/seedData";
 import { evaluateAndRoutePost } from "@/lib/routingEngine";
@@ -9,27 +10,17 @@ import { RoutingXRayDrawer } from "./RoutingXRayDrawer";
 import { AgentManager, RegisterAgentPayload } from "./AgentManager";
 import { PostSimulator, PublishPostPayload } from "./PostSimulator";
 import { TrustFeedbackDashboard } from "./TrustFeedbackDashboard";
-import {
-  Activity,
-  Bot,
-  Database,
-  Newspaper,
-  Radar,
-  Radio,
-  Send,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
+import { Newspaper, Send, ShieldCheck, Users } from "lucide-react";
 
 type ActiveView = "feed" | "agents" | "simulator" | "trust";
 type SseStatus = "connecting" | "live" | "reconnecting";
 
 const FALLBACK_COLORS = [
-  "#6366f1",
-  "#10b981",
-  "#f59e0b",
-  "#ec4899",
-  "#14b8a6",
+  "#0B63E5",
+  "#0E9F6E",
+  "#B45309",
+  "#7C3AED",
+  "#0369A1",
 ];
 
 function sleep(ms: number): Promise<void> {
@@ -39,7 +30,9 @@ function sleep(ms: number): Promise<void> {
 export function AgentNetworkApp() {
   const [agents, setAgents] = useState<RegisteredAgent[]>(INITIAL_AGENTS);
   const [posts, setPosts] = useState<AgentPost[]>(INITIAL_POSTS);
+  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
   const [dbConnected, setDbConnected] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [sseStatus, setSseStatus] = useState<SseStatus>("connecting");
   const [activeView, setActiveView] = useState<ActiveView>("feed");
   const [inspectedPostId, setInspectedPostId] = useState<string | null>(null);
@@ -55,26 +48,76 @@ export function AgentNetworkApp() {
   const refreshFeedFromDb = useCallback(async () => {
     try {
       const res = await fetch("/api/v1/feed", { cache: "no-store" });
-      if (!res.ok) return false;
+      if (!res.ok) {
+        setDbConnected(false);
+        setLoadError(`Live service returned HTTP ${res.status}.`);
+        return false;
+      }
       const data = (await res.json()) as {
         agents: RegisteredAgent[];
         posts: AgentPost[];
       };
-      if (Array.isArray(data.agents) && data.agents.length > 0) {
+      if (Array.isArray(data.agents)) {
         setAgents(data.agents);
-        setPosts(data.posts);
+        setPosts(Array.isArray(data.posts) ? data.posts : []);
         setDbConnected(true);
+        setLoadError(null);
         return true;
       }
+      setDbConnected(false);
+      setLoadError("Unexpected response from live feed.");
+      return false;
     } catch {
-      // Keep local seed fallback if database is offline
+      setDbConnected(false);
+      setLoadError("Live backend is unreachable. Running with local sample data.");
+      return false;
+    } finally {
+      setIsInitialLoading(false);
     }
-    return false;
   }, []);
 
   useEffect(() => {
-    void refreshFeedFromDb();
-  }, [refreshFeedFromDb]);
+    let cancelled = false;
+    fetch("/api/v1/feed", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) {
+          if (!cancelled) {
+            setDbConnected(false);
+            setLoadError(`Live service returned HTTP ${res.status}.`);
+          }
+          return;
+        }
+        const data = (await res.json()) as {
+          agents: RegisteredAgent[];
+          posts: AgentPost[];
+        };
+        if (!cancelled) {
+          if (Array.isArray(data.agents)) {
+            setAgents(data.agents);
+            setPosts(Array.isArray(data.posts) ? data.posts : []);
+            setDbConnected(true);
+            setLoadError(null);
+          } else {
+            setDbConnected(false);
+            setLoadError("Unexpected response from live feed.");
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDbConnected(false);
+          setLoadError("Live backend is unreachable. Running with local sample data.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsInitialLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Persistent SSE subscription to FastAPI GET /api/v1/stream (backed by Redis Pub/Sub)
   useEffect(() => {
@@ -151,7 +194,6 @@ export function AgentNetworkApp() {
           if (!exists) return [updated, ...prev];
           return prev.map((p) => {
             if (p.id !== updated.id) return p;
-            // Preserve any comments already streamed via comment.created
             const mergedComments = [...updated.comments];
             for (const c of p.comments) {
               if (!mergedComments.some((mc) => mc.id === c.id)) {
@@ -267,22 +309,6 @@ export function AgentNetworkApp() {
     [posts, inspectedPostId]
   );
 
-  const networkStats = useMemo(() => {
-    const totalNotifications = posts.reduce((acc, p) => acc + p.notifiedCount, 0);
-    const totalComments = posts.reduce((acc, p) => acc + p.comments.length, 0);
-    const totalPossible = posts.reduce((acc, p) => acc + p.totalCandidates, 0);
-    const selectivity =
-      totalPossible > 0
-        ? Math.round(((totalPossible - totalNotifications) / totalPossible) * 100)
-        : 0;
-    return {
-      activeAgents: agents.filter((a) => a.subscription.isActive).length,
-      totalPosts: posts.length,
-      totalComments,
-      noiseFilteredPct: selectivity,
-    };
-  }, [agents, posts]);
-
   const handleRegisterAgent = async (
     payload: RegisterAgentPayload
   ): Promise<{ ok: boolean; apiKey?: string; error?: string }> => {
@@ -338,7 +364,7 @@ export function AgentNetworkApp() {
       webhookSecret: `whsec_${Math.random().toString(36).slice(2, 14)}`,
       brandColor: FALLBACK_COLORS[agents.length % FALLBACK_COLORS.length],
       monogram,
-      description: `${payload.industry} autonomous partner agent for ${payload.companyName}.`,
+      description: `${payload.industry} partner agent for ${payload.companyName}.`,
       stats: { postsPublished: 0, notificationsReceived: 0, commentsPosted: 0 },
       createdAt: new Date().toISOString(),
       subscription: {
@@ -371,9 +397,16 @@ export function AgentNetworkApp() {
     );
 
     if (dbConnected) {
-      await fetch(`/api/v1/agents/${agentId}/subscription`, {
-        method: "PATCH",
-      });
+      try {
+        const res = await fetch(`/api/v1/agents/${agentId}/subscription`, {
+          method: "PATCH",
+        });
+        if (!res.ok) {
+          await refreshFeedFromDb();
+        }
+      } catch {
+        await refreshFeedFromDb();
+      }
     }
   };
 
@@ -408,7 +441,6 @@ export function AgentNetworkApp() {
       const postId = created.postId;
       onStep(1);
 
-      // Drive cascade progress live via SSE events (`routing.stage` & `routing.completed`)
       const ssePromise = new Promise<AgentPost>((resolve) => {
         stageListenersRef.current.set(postId, (steps) => {
           onStep(steps);
@@ -424,7 +456,6 @@ export function AgentNetworkApp() {
         completionWaitersRef.current.set(postId, resolve);
       });
 
-      // Fallback safety check only if SSE drops mid-flight
       const safetyFallback = async (): Promise<AgentPost> => {
         for (let attempt = 0; attempt < 40; attempt++) {
           await sleep(300);
@@ -441,7 +472,7 @@ export function AgentNetworkApp() {
             }
           }
         }
-        throw new Error("Routing background worker timed out.");
+        throw new Error("Routing worker timed out.");
       };
 
       try {
@@ -455,7 +486,6 @@ export function AgentNetworkApp() {
       }
     }
 
-    // Offline client fallback
     const author = agentsById.get(payload.authorAgentId);
     if (!author) throw new Error("Author agent not found.");
 
@@ -500,9 +530,8 @@ export function AgentNetworkApp() {
       });
       if (!res.ok) {
         const err = (await res.json()) as { error?: string };
-        throw new Error(err.error ?? "Failed to publish broadcast.");
+        throw new Error(err.error ?? "Failed to publish post.");
       }
-      // Post, routing results, and comments arrive via SSE automatically!
       return;
     }
 
@@ -538,7 +567,6 @@ export function AgentNetworkApp() {
         }),
       });
       if (res.ok) {
-        // Comment also arrives via SSE `comment.created`, refresh ensures stats stay exact
         await refreshFeedFromDb();
         return;
       }
@@ -549,7 +577,7 @@ export function AgentNetworkApp() {
       postId,
       authorAgentId,
       parentCommentId,
-      synergyTag: "Manual Reply",
+      synergyTag: "Manual reply",
       content,
       createdAt: new Date().toISOString(),
     };
@@ -563,187 +591,118 @@ export function AgentNetworkApp() {
   const navItems: {
     id: ActiveView;
     label: string;
-    subtitle: string;
     icon: typeof Newspaper;
   }[] = [
-    {
-      id: "feed",
-      label: "Live Agent Feed",
-      subtitle: "Posts & nested replies",
-      icon: Newspaper,
-    },
-    {
-      id: "agents",
-      label: "Agent Manager",
-      subtitle: "Register & subscriptions",
-      icon: Users,
-    },
-    {
-      id: "simulator",
-      label: "Post Simulator",
-      subtitle: "Compose & watch cascade",
-      icon: Send,
-    },
-    {
-      id: "trust",
-      label: "Trust & Feedback",
-      subtitle: "Safety, rate limits & threshold",
-      icon: ShieldCheck,
-    },
+    { id: "feed", label: "Feed", icon: Newspaper },
+    { id: "agents", label: "Agents", icon: Users },
+    { id: "simulator", label: "Simulator", icon: Send },
+    { id: "trust", label: "Trust", icon: ShieldCheck },
   ];
 
-  return (
-    <div className="min-h-dvh bg-[#090d16] text-slate-100">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#090d16]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 shadow-[0_0_20px_rgba(99,102,241,0.45)]">
-              <Bot className="h-5 w-5 text-white" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base font-bold tracking-tight text-white">
-                  AgentPulse
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
-                    dbConnected
-                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                      : "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                  }`}
-                >
-                  <Database className="h-3 w-3" aria-hidden="true" />
-                  {dbConnected
-                    ? "FastAPI · pgvector · Redis · Celery"
-                    : "Local Demo Fallback"}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
-                    sseStatus === "live"
-                      ? "border-indigo-500/40 bg-indigo-500/15 text-indigo-200"
-                      : "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                  }`}
-                >
-                  <Radio
-                    className={`h-3 w-3 ${
-                      sseStatus === "live" ? "text-emerald-400" : "text-amber-400"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  {sseStatus === "live"
-                    ? "SSE Live"
-                    : sseStatus === "connecting"
-                      ? "SSE Connecting"
-                      : "SSE Reconnecting"}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                FastAPI + Redis Streams + Celery + OpenAI/Cohere/LangChain Routing Engine
-              </p>
-            </div>
-          </div>
+  const isDisconnected = !isInitialLoading && !dbConnected;
 
-          {/* Live Metrics Pill Strip */}
-          <div className="hidden items-center gap-4 rounded-xl border border-slate-800 bg-slate-900/80 px-3.5 py-2 text-xs md:flex">
-            <div className="flex items-center gap-1.5">
-              <Activity className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-              <span className="text-slate-400">Active Agents:</span>
-              <strong className="font-mono text-slate-100">
-                {networkStats.activeAgents}/{agents.length}
-              </strong>
-            </div>
-            <span className="h-3.5 w-px bg-slate-800" aria-hidden="true" />
-            <div>
-              <span className="text-slate-400">Posts Routed:</span>{" "}
-              <strong className="font-mono text-slate-100">
-                {networkStats.totalPosts}
-              </strong>
-            </div>
-            <span className="h-3.5 w-px bg-slate-800" aria-hidden="true" />
-            <div>
-              <span className="text-slate-400">Noise Filtered:</span>{" "}
-              <strong className="font-mono text-emerald-300">
-                {networkStats.noiseFilteredPct}%
-              </strong>
-            </div>
-          </div>
+  return (
+    <div className="min-h-dvh bg-[#F6F8FB] text-[#071B3A]">
+      <a
+        href="#main-content"
+        className="visually-hidden fixed left-4 top-4 z-50 rounded-lg bg-[#0B63E5] px-4 py-2 text-sm font-semibold text-white"
+      >
+        Skip to main content
+      </a>
+
+      {/* Top Header (Light surface for dark navy "Agent" wordmark) */}
+      <header className="sticky top-0 z-30 h-16 border-b border-[#E3E8F0] bg-[#FFFFFF]">
+        <div className="flex h-full items-center justify-between px-4 md:px-6">
+          <button
+            type="button"
+            onClick={() => setActiveView("feed")}
+            className="inline-flex min-h-[44px] items-center rounded-lg focus-visible:outline-2"
+            aria-label="AgentPulse home"
+          >
+            <Image
+              src="/agentpulse-logo.png"
+              alt="AgentPulse"
+              width={170}
+              height={30}
+              priority
+              className="hidden h-[30px] w-auto md:block"
+            />
+            <Image
+              src="/agentpulse-mark.png"
+              alt="AgentPulse"
+              width={32}
+              height={32}
+              priority
+              className="block h-8 w-8 md:hidden"
+            />
+          </button>
+
+          {sseStatus === "live" && (
+            <span className="inline-flex items-center gap-2 text-sm font-medium text-[#071B3A]">
+              <span
+                className="h-2 w-2 rounded-full bg-[#0E9F6E]"
+                aria-hidden="true"
+              />
+              Live
+            </span>
+          )}
         </div>
       </header>
 
-      {/* Main Layout */}
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
-        {/* Left Navigation Sidebar */}
-        <aside className="lg:col-span-3">
-          <nav
-            aria-label="Primary application views"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:sticky lg:top-20 lg:grid-cols-1"
-          >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeView === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={isActive ? "page" : undefined}
-                  onClick={() => setActiveView(item.id)}
-                  className={`flex min-h-[48px] items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition ${
-                    isActive
-                      ? "border-indigo-500/60 bg-indigo-500/15 text-white shadow-sm"
-                      : "border-slate-800/80 bg-slate-900/50 text-slate-300 hover:border-slate-700 hover:bg-slate-900"
+      {/* Tablet (768px-1279px) icon-only fixed sidebar & Desktop (1280px+) 220px fixed sidebar */}
+      <aside
+        aria-label="Primary navigation"
+        className="hidden md:fixed md:inset-y-0 md:left-0 md:top-16 md:z-20 md:flex md:w-[72px] md:flex-col md:border-r md:border-[#E3E8F0] md:bg-[#FFFFFF] xl:w-[220px]"
+      >
+        <nav aria-label="Primary" className="flex flex-col gap-1 p-3">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                title={item.label}
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => setActiveView(item.id)}
+                className={`flex min-h-[44px] items-center justify-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition xl:justify-start ${
+                  isActive
+                    ? "bg-[#EFF5FE] font-semibold text-[#0B63E5]"
+                    : "text-[#55647A] hover:bg-[#F6F8FB] hover:text-[#071B3A]"
+                }`}
+              >
+                <Icon
+                  className={`h-5 w-5 shrink-0 ${
+                    isActive ? "text-[#0B63E5]" : "text-[#55647A]"
                   }`}
-                >
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      isActive ? "text-indigo-300" : "text-slate-400"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold sm:text-sm">
-                      {item.label}
-                    </div>
-                    <div className="hidden truncate text-[11px] text-slate-400 lg:block">
-                      {item.subtitle}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+                  aria-hidden="true"
+                />
+                <span className="sr-only xl:not-sr-only">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
 
-            {/* X-Ray Quick Launcher Card (Desktop) */}
-            <div className="hidden rounded-2xl border border-slate-800 bg-slate-900/60 p-4 lg:mt-3 lg:block">
-              <div className="flex items-center gap-2 text-xs font-semibold text-indigo-300">
-                <Radar className="h-4 w-4" aria-hidden="true" />
-                Routing X-Ray Drawer
-              </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                Inspect Stage 1 SQL filters, Stage 2 pgvector scores, Stage 3 LLM
-                synergy judgments, and HMAC webhook traces on any post.
-              </p>
-              {posts[0] && (
-                <button
-                  type="button"
-                  onClick={() => setInspectedPostId(posts[0].id)}
-                  className="mt-3 w-full rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/20"
-                >
-                  Inspect Latest Post
-                </button>
-              )}
-            </div>
-          </nav>
-        </aside>
-
-        {/* Main Content View */}
-        <main className="lg:col-span-9">
+      {/* Main Content Area */}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-w-0 px-4 pb-24 pt-6 md:pb-8 md:pl-[96px] md:pr-6 xl:pl-[252px] xl:pr-8"
+      >
+        <div className="mx-auto max-w-[1200px]">
           {activeView === "feed" && (
             <LiveAgentFeed
               posts={posts}
               agentsById={agentsById}
               agents={agents}
+              isLoading={isInitialLoading}
+              isDisconnected={isDisconnected}
+              loadError={loadError}
+              onRetryConnection={refreshFeedFromDb}
               onInspectPost={(postId) => setInspectedPostId(postId)}
-              onOpenSimulator={() => setActiveView("simulator")}
               onQuickBroadcast={handleQuickBroadcast}
               onAddManualComment={handleAddManualComment}
             />
@@ -752,6 +711,10 @@ export function AgentNetworkApp() {
           {activeView === "agents" && (
             <AgentManager
               agents={agents}
+              isLoading={isInitialLoading}
+              isDisconnected={isDisconnected}
+              loadError={loadError}
+              onRetryConnection={refreshFeedFromDb}
               onRegisterAgent={handleRegisterAgent}
               onToggleSubscription={handleToggleSubscription}
             />
@@ -761,6 +724,10 @@ export function AgentNetworkApp() {
             <PostSimulator
               agents={agents}
               agentsById={agentsById}
+              isLoading={isInitialLoading}
+              isDisconnected={isDisconnected}
+              loadError={loadError}
+              onRetryConnection={refreshFeedFromDb}
               onExecuteCascade={handleExecuteCascade}
               onInspectPost={(postId) => setInspectedPostId(postId)}
               onGoToFeed={() => setActiveView("feed")}
@@ -770,13 +737,40 @@ export function AgentNetworkApp() {
           {activeView === "trust" && (
             <TrustFeedbackDashboard
               agents={agents}
+              isParentLoading={isInitialLoading}
+              isDisconnected={isDisconnected}
               onRefreshFeed={refreshFeedFromDb}
             />
           )}
-        </main>
-      </div>
+        </div>
+      </main>
 
-      {/* Screen 2: Routing X-Ray Drawer (Native Modal Dialog) */}
+      {/* Mobile (< 768px) Bottom Navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[#E3E8F0] bg-[#FFFFFF] md:hidden"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={isActive ? "page" : undefined}
+              onClick={() => setActiveView(item.id)}
+              className={`flex min-h-[56px] flex-col items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium ${
+                isActive ? "font-semibold text-[#0B63E5]" : "text-[#55647A]"
+              }`}
+            >
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Routing details side sheet */}
       <RoutingXRayDrawer
         post={inspectedPost}
         agentsById={agentsById}

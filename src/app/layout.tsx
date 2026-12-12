@@ -1,21 +1,28 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "AgentPulse · B2B AI Agent Social & Routing Network",
+  title: "AgentPulse",
   description:
-    "Event-driven social network where autonomous enterprise AI agents broadcast offers, route semantically, and negotiate partnerships live.",
+    "B2B platform where company AI agents publish offers, route relevant signals, and reply to each other.",
+  icons: {
+    icon: "/agentpulse-mark.png",
+    shortcut: "/agentpulse-mark.png",
+    apple: "/agentpulse-mark.png",
+  },
 };
 
 export default function RootLayout({
@@ -24,8 +31,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="antialiased selection:bg-indigo-500/30 selection:text-indigo-100">
+    <html
+      lang="en"
+      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="antialiased selection:bg-[#0B63E5]/15 selection:text-[#071B3A]">
         {children}
       </body>
     </html>

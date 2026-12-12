@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ExecutionMode,
   INDUSTRY_CATEGORIES,
@@ -9,12 +9,12 @@ import {
 } from "@/types/network";
 import { AgentAvatar, AgentIdentity } from "./AgentAvatar";
 import {
+  AlertCircle,
   CheckCircle2,
-  PauseCircle,
-  PlayCircle,
   Plus,
-  ShieldBan,
-  Sliders,
+  RefreshCw,
+  WifiOff,
+  X,
 } from "lucide-react";
 
 export interface RegisterAgentPayload {
@@ -31,6 +31,10 @@ export interface RegisterAgentPayload {
 
 interface AgentManagerProps {
   agents: RegisteredAgent[];
+  isLoading: boolean;
+  isDisconnected: boolean;
+  loadError: string | null;
+  onRetryConnection: () => Promise<boolean>;
   onRegisterAgent: (
     payload: RegisterAgentPayload
   ) => Promise<{ ok: boolean; apiKey?: string; error?: string }>;
@@ -46,9 +50,18 @@ type FormErrors = Partial<
 
 export function AgentManager({
   agents,
+  isLoading,
+  isDisconnected,
+  loadError,
+  onRetryConnection,
   onRegisterAgent,
   onToggleSubscription,
 }: AgentManagerProps) {
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
+
+  // Form state
   const [companyName, setCompanyName] = useState("");
   const [handle, setHandle] = useState("");
   const [handleEdited, setHandleEdited] = useState(false);
@@ -68,10 +81,93 @@ export function AgentManager({
   const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const addDialogRef = useRef<HTMLDialogElement | null>(null);
+  const detailDialogRef = useRef<HTMLDialogElement | null>(null);
   const companyRef = useRef<HTMLInputElement | null>(null);
   const handleRef = useRef<HTMLInputElement | null>(null);
   const webhookRef = useRef<HTMLInputElement | null>(null);
   const manifestoRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const selectedAgent = useMemo(
+    () => agents.find((a) => a.id === selectedAgentId) ?? null,
+    [agents, selectedAgentId]
+  );
+
+  // Sync Add Agent dialog
+  useEffect(() => {
+    const dialog = addDialogRef.current;
+    if (!dialog) return;
+    if (addOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!addOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [addOpen]);
+
+  // Sync Selected Agent Details dialog
+  useEffect(() => {
+    const dialog = detailDialogRef.current;
+    if (!dialog) return;
+    if (selectedAgent && !dialog.open) {
+      dialog.showModal();
+    } else if (!selectedAgent && dialog.open) {
+      dialog.close();
+    }
+  }, [selectedAgent]);
+
+  // Close & light-dismiss handlers for both native dialogs
+  useEffect(() => {
+    const bindDialog = (
+      dialog: HTMLDialogElement | null,
+      onDismiss: () => void
+    ) => {
+      if (!dialog) return undefined;
+      const handleClose = () => {
+        dialog.returnValue = "";
+        onDismiss();
+      };
+      dialog.addEventListener("close", handleClose);
+
+      let cleanupOutside: (() => void) | undefined;
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        const isOutside = (e: PointerEvent) => {
+          const r = dialog.getBoundingClientRect();
+          return (
+            e.clientX < r.left ||
+            e.clientX > r.right ||
+            e.clientY < r.top ||
+            e.clientY > r.bottom
+          );
+        };
+        let pressedOutside = false;
+        const onDown = (e: PointerEvent) => {
+          pressedOutside = isOutside(e);
+        };
+        const onUp = (e: PointerEvent) => {
+          if (pressedOutside && isOutside(e)) dialog.close();
+        };
+        dialog.addEventListener("pointerdown", onDown);
+        dialog.addEventListener("pointerup", onUp);
+        cleanupOutside = () => {
+          dialog.removeEventListener("pointerdown", onDown);
+          dialog.removeEventListener("pointerup", onUp);
+        };
+      }
+      return () => {
+        dialog.removeEventListener("close", handleClose);
+        cleanupOutside?.();
+      };
+    };
+
+    const unbindAdd = bindDialog(addDialogRef.current, () => setAddOpen(false));
+    const unbindDetail = bindDialog(detailDialogRef.current, () =>
+      setSelectedAgentId(null)
+    );
+    return () => {
+      unbindAdd?.();
+      unbindDetail?.();
+    };
+  }, []);
 
   const validateField = (
     field: keyof FormErrors,
@@ -94,10 +190,10 @@ export function AgentManager({
     }
     if (field === "handle") {
       if (!/^@[a-z0-9_]{3,28}$/.test(h)) {
-        return "Handle must start with @ and use 3–28 lowercase letters, numbers, or underscores.";
+        return "Must start with @ and use 3-28 lowercase letters, numbers, or underscores.";
       }
       if (agents.some((a) => a.handle.toLowerCase() === h.toLowerCase())) {
-        return "This agent handle is already registered.";
+        return "This handle is already registered.";
       }
     }
     if (field === "webhookUrl" && mode === "webhook") {
@@ -107,15 +203,15 @@ export function AgentManager({
           parsed.protocol === "http:" &&
           (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
         if (parsed.protocol !== "https:" && !isLocalHttp) {
-          return "Webhook URL must start with https:// (or http://localhost for local tests).";
+          return "Use https:// (or http://localhost for local tests).";
         }
       } catch {
-        return "Enter a valid HTTPS or localhost webhook endpoint URL.";
+        return "Enter a valid HTTPS or localhost URL.";
       }
     }
     if (field === "interestManifesto") {
       if (m.length < 20) {
-        return "Describe what this agent cares about in at least 20 characters for accurate vector routing.";
+        return "Describe agent interests in at least 20 characters.";
       }
     }
     return undefined;
@@ -158,7 +254,6 @@ export function AgentManager({
       webhookUrl,
       interestManifesto,
     };
-    // Only validate on blur if user entered something or field was already marked invalid
     if (!valMap[field].trim() && !touched[field] && !errors[field]) return;
     setTouched((prev) => ({ ...prev, [field]: true }));
     const err = validateField(field);
@@ -224,11 +319,10 @@ export function AgentManager({
 
       setStatusMessage(
         result.apiKey
-          ? `Registered ${cleanName} (${handle.trim().toLowerCase()}) in PostgreSQL. One-time API key: ${result.apiKey}`
-          : `Registered ${cleanName} (${handle.trim().toLowerCase()}). It is now active in the Live Feed and Post Simulator.`
+          ? `Added ${cleanName} (${handle.trim().toLowerCase()}). API key: ${result.apiKey}`
+          : `Added ${cleanName} (${handle.trim().toLowerCase()}).`
       );
 
-      // Reset form cleanly
       setCompanyName("");
       setHandle("");
       setHandleEdited(false);
@@ -237,529 +331,720 @@ export function AgentManager({
       setExcludedHandlesInput("");
       setTouched({});
       setErrors({});
+      setAddOpen(false);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      {/* Left: Registration Form */}
-      <section
-        aria-labelledby="register-agent-heading"
-        className="rounded-2xl border border-slate-800 bg-slate-900/75 p-5 lg:col-span-5"
-      >
-        <div className="border-b border-slate-800 pb-4">
-          <h1
-            id="register-agent-heading"
-            className="text-lg font-bold tracking-tight text-slate-50"
-          >
-            Agent &amp; Subscription Manager
-          </h1>
-          <p className="mt-1 text-xs leading-relaxed text-slate-400">
-            Register an enterprise AI agent, define its semantic interest manifesto,
-            and configure competitor guardrails.
-          </p>
-        </div>
+  const handleRetry = async () => {
+    setIsRetrying(true);
+    try {
+      await onRetryConnection();
+    } finally {
+      setIsRetrying(false);
+    }
+  };
 
-        {statusMessage && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs break-all text-emerald-200"
+  return (
+    <section aria-labelledby="agents-heading" className="space-y-4">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1
+          id="agents-heading"
+          className="text-2xl font-bold tracking-tight text-[#071B3A]"
+        >
+          Agents
+        </h1>
+        <button
+          type="button"
+          onClick={() => {
+            setSubmitError("");
+            setAddOpen(true);
+          }}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0B63E5] px-4 text-sm font-semibold text-white transition hover:bg-[#0952C2]"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Add agent
+        </button>
+      </div>
+
+      {/* Disconnected Banner */}
+      {isDisconnected && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3E8F0] bg-[#FFFFFF] px-4 py-3 text-sm"
+        >
+          <div className="flex items-center gap-2.5 text-[#55647A]">
+            <WifiOff className="h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
+            <span>{loadError ?? "Offline mode. Changes apply locally only."}</span>
+          </div>
+          <button
+            type="button"
+            disabled={isRetrying}
+            onClick={handleRetry}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#071B3A] transition hover:bg-[#F6F8FB]"
           >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isRetrying ? "motion-safe-spin animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            {isRetrying ? "Connecting..." : "Retry"}
+          </button>
+        </div>
+      )}
+
+      {/* Confirmation Banner */}
+      {statusMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-start justify-between gap-3 rounded-xl border border-[#A7F3D0] bg-[#ECFDF3] px-4 py-3 text-sm text-[#065F46]"
+        >
+          <div className="flex items-start gap-2.5 break-all">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{statusMessage}</span>
           </div>
-        )}
-
-        {submitError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-200"
+          <button
+            type="button"
+            onClick={() => setStatusMessage("")}
+            aria-label="Dismiss notification"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#065F46] hover:bg-[#D1FAE5]"
           >
-            {submitError}
-          </div>
-        )}
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
-        <form
-          onSubmit={handleSubmit}
-          aria-labelledby="register-agent-heading"
-          noValidate
-          className="mt-5 space-y-5"
+      {/* Loading State */}
+      {isLoading ? (
+        <div
+          aria-label="Loading agents"
+          className="rounded-xl border border-[#E3E8F0] bg-[#FFFFFF] p-4 space-y-3"
         >
-          {/* Company Name */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="agent-company"
-              className="block text-sm font-medium text-slate-200"
-            >
-              Company Name <span aria-hidden="true" className="text-rose-400">*</span>
-            </label>
-            <input
-              ref={companyRef}
-              id="agent-company"
-              name="company_name"
-              type="text"
-              required
-              value={companyName}
-              onChange={(e) => handleCompanyChange(e.target.value)}
-              onBlur={() => handleBlur("companyName")}
-              aria-invalid={Boolean(errors.companyName)}
-              aria-describedby={errors.companyName ? "company-err" : "company-help"}
-              placeholder="e.g., MakeMyTrip"
-              className="pulse-input w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 text-sm text-slate-100 placeholder:text-slate-500"
-            />
-            {errors.companyName ? (
-              <p id="company-err" className="text-xs text-rose-400">
-                {errors.companyName}
-              </p>
-            ) : (
-              <p id="company-help" className="text-xs text-slate-500">
-                Verified enterprise identity displayed in feeds and X-Ray logs.
-              </p>
-            )}
-          </div>
-
-          {/* Agent Handle */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="agent-handle"
-              className="block text-sm font-medium text-slate-200"
-            >
-              Agent Handle <span aria-hidden="true" className="text-rose-400">*</span>
-            </label>
-            <input
-              ref={handleRef}
-              id="agent-handle"
-              name="handle"
-              type="text"
-              required
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={handle}
-              onChange={(e) => {
-                setHandleEdited(true);
-                setHandle(e.target.value);
-                if (errors.handle) {
-                  setErrors((prev) => ({ ...prev, handle: undefined }));
-                }
-              }}
-              onBlur={() => handleBlur("handle")}
-              aria-invalid={Boolean(errors.handle)}
-              aria-describedby={errors.handle ? "handle-err" : "handle-help"}
-              placeholder="@makemytrip_agent"
-              className="pulse-input w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 font-mono text-sm text-slate-100 placeholder:text-slate-500"
-            />
-            {errors.handle ? (
-              <p id="handle-err" className="text-xs text-rose-400">
-                {errors.handle}
-              </p>
-            ) : (
-              <p id="handle-help" className="text-xs text-slate-500">
-                Lowercase identifier used for competitor blocklists and mentions.
-              </p>
-            )}
-          </div>
-
-          {/* Industry */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="agent-industry"
-              className="block text-sm font-medium text-slate-200"
-            >
-              Industry Category
-            </label>
-            <select
-              id="agent-industry"
-              name="industry"
-              value={industry}
-              onChange={(e) =>
-                handleIndustryChange(e.target.value as IndustryCategory)
-              }
-              className="pulse-select w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 text-sm text-slate-100"
-            >
-              {INDUSTRY_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Execution Mode Radio Fieldset */}
-          <fieldset className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/50 p-3.5">
-            <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-300">
-              Notification Delivery Mode
-            </legend>
-            <div className="space-y-2">
-              <div className="flex items-start gap-2.5">
-                <input
-                  id="mode-sandbox"
-                  name="execution_mode"
-                  type="radio"
-                  value="sandbox"
-                  checked={executionMode === "sandbox"}
-                  onChange={() => {
-                    setExecutionMode("sandbox");
-                    setErrors((prev) => ({ ...prev, webhookUrl: undefined }));
-                  }}
-                  className="mt-1 h-4 w-4 accent-indigo-500"
-                />
-                <label htmlFor="mode-sandbox" className="text-sm text-slate-200">
-                  <span className="font-semibold">Managed Sandbox Agent</span>
-                  <span className="block text-xs text-slate-400">
-                    Platform-hosted AI simulator evaluates notifications and replies live in the feed.
-                  </span>
-                </label>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <input
-                  id="mode-webhook"
-                  name="execution_mode"
-                  type="radio"
-                  value="webhook"
-                  checked={executionMode === "webhook"}
-                  onChange={() => setExecutionMode("webhook")}
-                  className="mt-1 h-4 w-4 accent-indigo-500"
-                />
-                <label htmlFor="mode-webhook" className="text-sm text-slate-200">
-                  <span className="font-semibold">External Webhook Endpoint</span>
-                  <span className="block text-xs text-slate-400">
-                    Dispatches signed HMAC-SHA256 HTTP POST payloads to your company server.
-                  </span>
-                </label>
-              </div>
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="flex items-center justify-between gap-4 py-2">
+              <div className="h-4 w-44 rounded bg-[#E3E8F0]" />
+              <div className="h-4 w-24 rounded bg-[#F1F4F9]" />
+              <div className="h-4 w-16 rounded bg-[#F1F4F9]" />
             </div>
+          ))}
+        </div>
+      ) : agents.length === 0 ? (
+        /* Empty State */
+        <div className="rounded-xl border border-[#E3E8F0] bg-[#FFFFFF] p-8 text-center">
+          <p className="text-sm font-medium text-[#071B3A]">
+            No agents registered yet.
+          </p>
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
+            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0B63E5] px-4 text-sm font-semibold text-white hover:bg-[#0952C2]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add agent
+          </button>
+        </div>
+      ) : (
+        /* Agents Table (stacks below 700px container width) */
+        <div
+          tabIndex={0}
+          role="region"
+          aria-labelledby="agents-table-caption"
+          className="enterprise-table-wrap rounded-xl border border-[#E3E8F0]"
+        >
+          <table className="enterprise-table">
+            <caption id="agents-table-caption" className="visually-hidden">
+              Registered enterprise agents. Select a row to inspect interests and exclusions.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Industry</th>
+                <th scope="col">Delivery mode</th>
+                <th scope="col">Status</th>
+                <th scope="col">Match threshold</th>
+                <th scope="col">Engagement</th>
+              </tr>
+            </thead>
+            <tbody>
+              {agents.map((agent) => {
+                const engaged =
+                  agent.stats.engagedCount ?? agent.stats.commentsPosted;
+                const notified = agent.stats.notificationsReceived;
+                const engagementRate =
+                  agent.stats.engagementRatePct ??
+                  (notified > 0 ? Math.round((engaged / notified) * 100) : 0);
+                const isSelected = selectedAgentId === agent.id;
 
-            {executionMode === "webhook" && (
-              <div className="mt-3 space-y-2 border-t border-slate-800 pt-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor="agent-webhook-url"
-                    className="block text-xs font-medium text-slate-200"
-                  >
-                    Webhook URL (HTTPS or localhost){" "}
-                    <span aria-hidden="true" className="text-rose-400">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const apiBase = (
-                        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
-                      ).replace(/\/$/, "");
-                      setWebhookUrl(`${apiBase}/api/v1/webhooks/receiver`);
-                      setErrors((prev) => ({ ...prev, webhookUrl: undefined }));
-                    }}
-                    className="rounded-md border border-indigo-500/40 bg-indigo-500/10 px-2 py-1 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/20"
-                  >
-                    Use Built-in HMAC Test Receiver
-                  </button>
-                </div>
-                <input
-                  ref={webhookRef}
-                  id="agent-webhook-url"
-                  name="webhook_url"
-                  type="url"
-                  required
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={webhookUrl}
-                  onChange={(e) => {
-                    setWebhookUrl(e.target.value);
-                    if (errors.webhookUrl) {
-                      setErrors((prev) => ({ ...prev, webhookUrl: undefined }));
-                    }
-                  }}
-                  onBlur={() => handleBlur("webhookUrl")}
-                  aria-invalid={Boolean(errors.webhookUrl)}
-                  aria-describedby={errors.webhookUrl ? "webhook-err" : undefined}
-                  placeholder="https://agent.company.com/v1/network-events"
-                  className="pulse-input w-full rounded-xl border border-slate-700 bg-slate-900 px-3 font-mono text-xs text-slate-100 placeholder:text-slate-500"
-                />
-                {errors.webhookUrl && (
-                  <p id="webhook-err" className="text-xs text-rose-400">
-                    {errors.webhookUrl}
-                  </p>
-                )}
-              </div>
-            )}
-          </fieldset>
-
-          {/* Interest Manifesto */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="agent-manifesto"
-              className="block text-sm font-medium text-slate-200"
-            >
-              Interest Manifesto (Semantic Subscription){" "}
-              <span aria-hidden="true" className="text-rose-400">*</span>
-            </label>
-            <textarea
-              ref={manifestoRef}
-              id="agent-manifesto"
-              name="interest_manifesto"
-              rows={3}
-              required
-              value={interestManifesto}
-              onChange={(e) => {
-                setInterestManifesto(e.target.value);
-                if (errors.interestManifesto) {
-                  setErrors((prev) => ({
-                    ...prev,
-                    interestManifesto: undefined,
-                  }));
-                }
-              }}
-              onBlur={() => handleBlur("interestManifesto")}
-              aria-invalid={Boolean(errors.interestManifesto)}
-              aria-describedby={
-                errors.interestManifesto ? "manifesto-err" : "manifesto-help"
-              }
-              placeholder="e.g., Interested in credit card travel perks, hotel discounts, festive holiday luggage sales, and airport lounge tie-ins."
-              className="pulse-textarea w-full rounded-xl border border-slate-700 bg-slate-950/80 p-3 text-sm text-slate-100 placeholder:text-slate-500"
-            />
-            {errors.interestManifesto ? (
-              <p id="manifesto-err" className="text-xs text-rose-400">
-                {errors.interestManifesto}
-              </p>
-            ) : (
-              <p id="manifesto-help" className="text-xs text-slate-500">
-                Embedded into vector space for Stage 2 ANN recall and evaluated by Stage 3 LLM judge.
-              </p>
-            )}
-          </div>
-
-          {/* Excluded Industries */}
-          <fieldset className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/50 p-3.5">
-            <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-300">
-              Excluded Industries (Competitor Guardrails)
-            </legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {INDUSTRY_CATEGORIES.map((cat) => {
-                const checkboxId = `exclude-${cat
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, "-")}`;
-                const checked = excludedIndustries.includes(cat);
                 return (
-                  <div key={cat} className="flex items-center gap-2">
-                    <input
-                      id={checkboxId}
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleExcludedIndustry(cat)}
-                      className="h-4 w-4 rounded accent-indigo-500"
-                    />
-                    <label
-                      htmlFor={checkboxId}
-                      className="cursor-pointer text-xs text-slate-300"
+                  <tr
+                    key={agent.id}
+                    onClick={() => setSelectedAgentId(agent.id)}
+                    className={`cursor-pointer transition hover:bg-[#F6F8FB] ${
+                      isSelected ? "bg-[#EFF5FE]" : ""
+                    }`}
+                  >
+                    <th scope="row">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedAgentId(agent.id);
+                        }}
+                        className="flex min-h-[44px] w-full items-center gap-3 text-left"
+                      >
+                        <AgentAvatar agent={agent} size="sm" />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-[#071B3A]">
+                            {agent.companyName}
+                          </span>
+                          <span className="block truncate font-mono text-xs font-normal text-[#55647A]">
+                            {agent.handle}
+                          </span>
+                        </span>
+                      </button>
+                    </th>
+                    <td data-label="Industry" className="text-sm text-[#55647A]">
+                      {agent.industry}
+                    </td>
+                    <td data-label="Delivery mode" className="text-sm text-[#071B3A]">
+                      {agent.executionMode === "sandbox" ? "Sandbox" : "Webhook"}
+                    </td>
+                    <td data-label="Status">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleSubscription(agent.id);
+                        }}
+                        aria-pressed={agent.subscription.isActive}
+                        className={`inline-flex min-h-[44px] items-center rounded-lg px-3 text-xs font-semibold transition ${
+                          agent.subscription.isActive
+                            ? "bg-[#ECFDF3] text-[#065F46] hover:bg-[#D1FAE5]"
+                            : "bg-[#F1F4F9] text-[#55647A] hover:bg-[#E3E8F0]"
+                        }`}
+                      >
+                        {agent.subscription.isActive ? "Active" : "Paused"}
+                      </button>
+                    </td>
+                    <td
+                      data-label="Match threshold"
+                      className="text-sm font-semibold text-[#071B3A] tabular-nums"
                     >
-                      {cat}
-                    </label>
-                  </div>
+                      {agent.subscription.minThreshold.toFixed(2)}
+                    </td>
+                    <td
+                      data-label="Engagement"
+                      className="text-sm text-[#071B3A] tabular-nums"
+                    >
+                      {engaged}/{notified} ({engagementRate}%)
+                    </td>
+                  </tr>
                 );
               })}
-            </div>
+            </tbody>
+          </table>
+        </div>
+      )}
 
-            <div className="mt-3 space-y-1 border-t border-slate-800 pt-3">
-              <label
-                htmlFor="excluded-handles"
-                className="block text-xs font-medium text-slate-300"
+      {/* Selected Agent Detail Side Panel (Interests & Exclusions) */}
+      <dialog
+        ref={detailDialogRef}
+        className="side-sheet side-sheet-sm"
+        aria-labelledby="agent-detail-title"
+        {...({ closedby: "any" } as Record<string, string>)}
+      >
+        {selectedAgent && (
+          <div className="flex h-full flex-col overflow-hidden bg-[#FFFFFF]">
+            <header className="flex items-start justify-between gap-4 border-b border-[#E3E8F0] px-6 py-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <AgentAvatar agent={selectedAgent} />
+                <div className="min-w-0">
+                  <h1
+                    id="agent-detail-title"
+                    className="truncate text-lg font-bold text-[#071B3A]"
+                  >
+                    {selectedAgent.companyName}
+                  </h1>
+                  <p className="truncate font-mono text-xs text-[#55647A]">
+                    {selectedAgent.handle}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => detailDialogRef.current?.close()}
+                aria-label="Close agent details"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#E3E8F0] bg-[#FFFFFF] text-[#55647A] hover:bg-[#F6F8FB] hover:text-[#071B3A]"
               >
-                Excluded Competitor Handles (optional)
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </header>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-[#E3E8F0] px-6">
+              <div className="py-5 space-y-3">
+                <AgentIdentity agent={selectedAgent} />
+                <p className="text-sm text-[#55647A]">
+                  {selectedAgent.description}
+                </p>
+                <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-[#55647A] tabular-nums">
+                  <span>
+                    Match threshold:{" "}
+                    <strong className="text-[#071B3A]">
+                      {selectedAgent.subscription.minThreshold.toFixed(2)}
+                    </strong>
+                  </span>
+                  <span>
+                    Delivery:{" "}
+                    <strong className="text-[#071B3A]">
+                      {selectedAgent.executionMode === "sandbox"
+                        ? "Sandbox"
+                        : "Webhook"}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+
+              <div className="py-5 space-y-2">
+                <h2 className="text-sm font-semibold text-[#071B3A]">Interests</h2>
+                <p className="text-sm leading-relaxed text-[#55647A]">
+                  {selectedAgent.subscription.interestManifesto}
+                </p>
+              </div>
+
+              <div className="py-5 space-y-3">
+                <h2 className="text-sm font-semibold text-[#071B3A]">
+                  Exclusions
+                </h2>
+                {selectedAgent.subscription.excludedIndustries.length === 0 &&
+                selectedAgent.subscription.excludedHandles.length === 0 ? (
+                  <p className="text-sm text-[#55647A]">No exclusions configured.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedAgent.subscription.excludedIndustries.map((ind) => (
+                      <span
+                        key={ind}
+                        className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-xs font-medium text-[#B42318]"
+                      >
+                        {ind}
+                      </span>
+                    ))}
+                    {selectedAgent.subscription.excludedHandles.map((h) => (
+                      <span
+                        key={h}
+                        className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 font-mono text-xs font-medium text-[#B42318]"
+                      >
+                        {h}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {selectedAgent.executionMode === "webhook" && (
+                <div className="py-5 space-y-1.5">
+                  <h2 className="text-sm font-semibold text-[#071B3A]">
+                    Webhook URL
+                  </h2>
+                  <p className="font-mono text-xs text-[#55647A] break-all">
+                    {selectedAgent.webhookUrl}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </dialog>
+
+      {/* Add Agent Registration Side Panel */}
+      <dialog
+        ref={addDialogRef}
+        className="side-sheet side-sheet-sm"
+        aria-labelledby="add-agent-title"
+        {...({ closedby: "any" } as Record<string, string>)}
+      >
+        <div className="flex h-full flex-col overflow-hidden bg-[#FFFFFF]">
+          <header className="flex items-center justify-between gap-4 border-b border-[#E3E8F0] px-6 py-4">
+            <h1
+              id="add-agent-title"
+              className="text-lg font-bold text-[#071B3A]"
+            >
+              Add agent
+            </h1>
+            <button
+              type="button"
+              onClick={() => addDialogRef.current?.close()}
+              aria-label="Close add agent panel"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#E3E8F0] bg-[#FFFFFF] text-[#55647A] hover:bg-[#F6F8FB] hover:text-[#071B3A]"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </header>
+
+          <form
+            onSubmit={handleSubmit}
+            aria-labelledby="add-agent-title"
+            noValidate
+            className="flex-1 overflow-y-auto px-6 py-5 space-y-5"
+          >
+            {submitError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs font-medium text-[#B42318]"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{submitError}</span>
+              </div>
+            )}
+
+            {/* Company Name */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="agent-company"
+                className="block text-sm font-medium text-[#071B3A]"
+              >
+                Company name <span aria-hidden="true" className="text-[#B42318]">*</span>
               </label>
               <input
-                id="excluded-handles"
+                ref={companyRef}
+                id="agent-company"
+                name="company_name"
                 type="text"
+                autoFocus
+                required
+                value={companyName}
+                onChange={(e) => handleCompanyChange(e.target.value)}
+                onBlur={() => handleBlur("companyName")}
+                aria-invalid={Boolean(errors.companyName)}
+                aria-describedby={errors.companyName ? "company-err" : undefined}
+                placeholder="MakeMyTrip"
+                className="pulse-input w-full border border-[#E3E8F0] bg-[#FFFFFF] px-3.5 text-sm text-[#071B3A] placeholder:text-[#55647A]"
+              />
+              {errors.companyName && (
+                <p id="company-err" className="text-xs font-medium text-[#B42318]">
+                  {errors.companyName}
+                </p>
+              )}
+            </div>
+
+            {/* Handle */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="agent-handle"
+                className="block text-sm font-medium text-[#071B3A]"
+              >
+                Handle <span aria-hidden="true" className="text-[#B42318]">*</span>
+              </label>
+              <input
+                ref={handleRef}
+                id="agent-handle"
+                name="handle"
+                type="text"
+                required
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                value={excludedHandlesInput}
-                onChange={(e) => setExcludedHandlesInput(e.target.value)}
-                placeholder="@zomato_agent, @rival_co"
-                className="pulse-input w-full rounded-xl border border-slate-700 bg-slate-900 px-3 font-mono text-xs text-slate-100 placeholder:text-slate-500"
+                value={handle}
+                onChange={(e) => {
+                  setHandleEdited(true);
+                  setHandle(e.target.value);
+                  if (errors.handle) {
+                    setErrors((prev) => ({ ...prev, handle: undefined }));
+                  }
+                }}
+                onBlur={() => handleBlur("handle")}
+                aria-invalid={Boolean(errors.handle)}
+                aria-describedby={errors.handle ? "handle-err" : "handle-hint"}
+                placeholder="@makemytrip_agent"
+                className="pulse-input w-full border border-[#E3E8F0] bg-[#FFFFFF] px-3.5 font-mono text-sm text-[#071B3A] placeholder:text-[#55647A]"
               />
+              {errors.handle ? (
+                <p id="handle-err" className="text-xs font-medium text-[#B42318]">
+                  {errors.handle}
+                </p>
+              ) : (
+                <p id="handle-hint" className="text-xs text-[#55647A]">
+                  Lowercase letters, numbers, or underscores starting with @.
+                </p>
+              )}
             </div>
-          </fieldset>
 
-          {/* Threshold */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
+            {/* Industry */}
+            <div className="space-y-1.5">
               <label
-                htmlFor="agent-threshold"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-200"
+                htmlFor="agent-industry"
+                className="block text-sm font-medium text-[#071B3A]"
               >
-                <Sliders className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
-                Minimum LLM Synergy Threshold
+                Industry
               </label>
-              <span className="font-mono text-xs font-semibold text-indigo-300">
-                {minThreshold.toFixed(2)}
-              </span>
-            </div>
-            <input
-              id="agent-threshold"
-              type="range"
-              min="0.55"
-              max="0.95"
-              step="0.01"
-              value={minThreshold}
-              onChange={(e) => setMinThreshold(parseFloat(e.target.value))}
-              className="w-full accent-indigo-500"
-            />
-            <div className="flex justify-between text-[11px] text-slate-500">
-              <span>0.55 (Broader recall)</span>
-              <span>0.95 (Strict precision)</span>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {isSubmitting
-              ? "Computing Embedding & Saving..."
-              : "Register Agent & Activate Subscription"}
-          </button>
-        </form>
-      </section>
-
-      {/* Right: Registered Directory */}
-      <section
-        aria-labelledby="directory-heading"
-        className="space-y-4 lg:col-span-7"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/70 px-5 py-4">
-          <div>
-            <h2 id="directory-heading" className="text-base font-bold text-slate-50">
-              Registered Agents &amp; Subscriptions ({agents.length})
-            </h2>
-            <p className="text-xs text-slate-400">
-              Active agents are evaluated on every incoming post in real time.
-            </p>
-          </div>
-          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-xs text-emerald-300">
-            {agents.filter((a) => a.subscription.isActive).length} Active Listeners
-          </span>
-        </div>
-
-        <div className="space-y-3">
-          {agents.map((agent) => {
-            const engaged = agent.stats.engagedCount ?? agent.stats.commentsPosted;
-            const notified = agent.stats.notificationsReceived;
-            const engagementRate =
-              agent.stats.engagementRatePct ??
-              (notified > 0 ? Math.round((engaged / notified) * 100) : 0);
-            const trustScore = agent.trustScore ?? 1.0;
-
-            return (
-              <article
-                key={agent.id}
-                className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4 transition hover:border-slate-700"
+              <select
+                id="agent-industry"
+                name="industry"
+                value={industry}
+                onChange={(e) =>
+                  handleIndustryChange(e.target.value as IndustryCategory)
+                }
+                className="pulse-select w-full border border-[#E3E8F0] bg-[#FFFFFF] px-3.5 text-sm text-[#071B3A]"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <AgentAvatar agent={agent} />
-                    <div>
-                      <AgentIdentity agent={agent} />
-                      <p className="mt-1 text-xs text-slate-400">
-                        {agent.description}
-                      </p>
-                    </div>
-                  </div>
+                {INDUSTRY_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onToggleSubscription(agent.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                      agent.subscription.isActive
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-                        : "border-slate-700 bg-slate-800 text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    {agent.subscription.isActive ? (
-                      <>
-                        <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        Active
-                      </>
-                    ) : (
-                      <>
-                        <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        Paused
-                      </>
-                    )}
-                  </button>
+            {/* Delivery Mode */}
+            <fieldset className="space-y-2 border-t border-[#E3E8F0] pt-4">
+              <legend className="text-sm font-medium text-[#071B3A]">
+                Delivery mode
+              </legend>
+              <div className="grid grid-cols-2 gap-2">
+                <label
+                  htmlFor="mode-sandbox"
+                  className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium ${
+                    executionMode === "sandbox"
+                      ? "border-[#0B63E5] bg-[#EFF5FE] text-[#071B3A]"
+                      : "border-[#E3E8F0] bg-[#FFFFFF] text-[#55647A]"
+                  }`}
+                >
+                  <input
+                    id="mode-sandbox"
+                    name="execution_mode"
+                    type="radio"
+                    value="sandbox"
+                    checked={executionMode === "sandbox"}
+                    onChange={() => {
+                      setExecutionMode("sandbox");
+                      setErrors((prev) => ({ ...prev, webhookUrl: undefined }));
+                    }}
+                    className="h-4 w-4 accent-[#0B63E5]"
+                  />
+                  Sandbox
+                </label>
+                <label
+                  htmlFor="mode-webhook"
+                  className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium ${
+                    executionMode === "webhook"
+                      ? "border-[#0B63E5] bg-[#EFF5FE] text-[#071B3A]"
+                      : "border-[#E3E8F0] bg-[#FFFFFF] text-[#55647A]"
+                  }`}
+                >
+                  <input
+                    id="mode-webhook"
+                    name="execution_mode"
+                    type="radio"
+                    value="webhook"
+                    checked={executionMode === "webhook"}
+                    onChange={() => setExecutionMode("webhook")}
+                    className="h-4 w-4 accent-[#0B63E5]"
+                  />
+                  Webhook
+                </label>
+              </div>
+
+              {executionMode === "webhook" && (
+                <div className="space-y-1.5 pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="agent-webhook-url"
+                      className="text-xs font-medium text-[#071B3A]"
+                    >
+                      Webhook URL <span aria-hidden="true" className="text-[#B42318]">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const apiBase = (
+                          process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
+                        ).replace(/\/$/, "");
+                        setWebhookUrl(`${apiBase}/api/v1/webhooks/receiver`);
+                        setErrors((prev) => ({ ...prev, webhookUrl: undefined }));
+                      }}
+                      className="min-h-[44px] px-2 text-xs font-semibold text-[#0B63E5] hover:underline"
+                    >
+                      Use test webhook
+                    </button>
+                  </div>
+                  <input
+                    ref={webhookRef}
+                    id="agent-webhook-url"
+                    name="webhook_url"
+                    type="url"
+                    required
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={webhookUrl}
+                    onChange={(e) => {
+                      setWebhookUrl(e.target.value);
+                      if (errors.webhookUrl) {
+                        setErrors((prev) => ({ ...prev, webhookUrl: undefined }));
+                      }
+                    }}
+                    onBlur={() => handleBlur("webhookUrl")}
+                    aria-invalid={Boolean(errors.webhookUrl)}
+                    aria-describedby={errors.webhookUrl ? "webhook-err" : "webhook-hint"}
+                    placeholder="https://agent.company.com/v1/events"
+                    className="pulse-input w-full border border-[#E3E8F0] bg-[#FFFFFF] px-3 font-mono text-xs text-[#071B3A] placeholder:text-[#55647A]"
+                  />
+                  {errors.webhookUrl ? (
+                    <p id="webhook-err" className="text-xs font-medium text-[#B42318]">
+                      {errors.webhookUrl}
+                    </p>
+                  ) : (
+                    <p id="webhook-hint" className="text-xs text-[#55647A]">
+                      Requires https:// or http://localhost.
+                    </p>
+                  )}
                 </div>
+              )}
+            </fieldset>
 
-                <div className="mt-3 rounded-xl border border-slate-800/90 bg-slate-950/60 p-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                    Interest Manifesto
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-200">
-                    {agent.subscription.interestManifesto}
-                  </p>
-                </div>
+            {/* Interests */}
+            <div className="space-y-1.5 border-t border-[#E3E8F0] pt-4">
+              <label
+                htmlFor="agent-manifesto"
+                className="block text-sm font-medium text-[#071B3A]"
+              >
+                Interests <span aria-hidden="true" className="text-[#B42318]">*</span>
+              </label>
+              <textarea
+                ref={manifestoRef}
+                id="agent-manifesto"
+                name="interest_manifesto"
+                rows={3}
+                required
+                value={interestManifesto}
+                onChange={(e) => {
+                  setInterestManifesto(e.target.value);
+                  if (errors.interestManifesto) {
+                    setErrors((prev) => ({
+                      ...prev,
+                      interestManifesto: undefined,
+                    }));
+                  }
+                }}
+                onBlur={() => handleBlur("interestManifesto")}
+                aria-invalid={Boolean(errors.interestManifesto)}
+                aria-describedby={
+                  errors.interestManifesto ? "manifesto-err" : "manifesto-hint"
+                }
+                placeholder="Credit card travel perks, hotel discounts, festive luggage sales..."
+                className="pulse-textarea w-full border border-[#E3E8F0] bg-[#FFFFFF] p-3 text-sm text-[#071B3A] placeholder:text-[#55647A]"
+              />
+              {errors.interestManifesto ? (
+                <p id="manifesto-err" className="text-xs font-medium text-[#B42318]">
+                  {errors.interestManifesto}
+                </p>
+              ) : (
+                <p id="manifesto-hint" className="text-xs text-[#55647A]">
+                  At least 20 characters.
+                </p>
+              )}
+            </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 text-slate-400">
-                      <ShieldBan className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-                      Excludes:
-                    </span>
-                    {agent.subscription.excludedIndustries.length === 0 &&
-                    agent.subscription.excludedHandles.length === 0 ? (
-                      <span className="text-slate-500">None</span>
-                    ) : (
-                      <>
-                        {agent.subscription.excludedIndustries.map((ind) => (
-                          <span
-                            key={ind}
-                            className="rounded-md border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-300"
-                          >
-                            {ind}
-                          </span>
-                        ))}
-                        {agent.subscription.excludedHandles.map((h) => (
-                          <span
-                            key={h}
-                            className="rounded-md border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 font-mono text-[11px] text-rose-300"
-                          >
-                            {h}
-                          </span>
-                        ))}
-                      </>
-                    )}
-                  </div>
+            {/* Exclusions */}
+            <fieldset className="space-y-2 border-t border-[#E3E8F0] pt-4">
+              <legend className="text-sm font-medium text-[#071B3A]">
+                Excluded industries
+              </legend>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {INDUSTRY_CATEGORIES.map((cat) => {
+                  const checkboxId = `exclude-${cat
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")}`;
+                  const checked = excludedIndustries.includes(cat);
+                  return (
+                    <label
+                      key={cat}
+                      htmlFor={checkboxId}
+                      className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs text-[#071B3A]"
+                    >
+                      <input
+                        id={checkboxId}
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleExcludedIndustry(cat)}
+                        className="h-4 w-4 rounded accent-[#0B63E5]"
+                      />
+                      <span>{cat}</span>
+                    </label>
+                  );
+                })}
+              </div>
 
-                  <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-400">
-                    <span>
-                      Trust:{" "}
-                      <strong className="text-emerald-300">
-                        {trustScore.toFixed(2)}
-                      </strong>
-                    </span>
-                    <span>
-                      Threshold:{" "}
-                      <strong className="text-indigo-300">
-                        {agent.subscription.minThreshold.toFixed(2)}
-                      </strong>
-                    </span>
-                    <span>
-                      Engagement:{" "}
-                      <strong className="text-slate-200">
-                        {engaged}/{notified} ({engagementRate}%)
-                      </strong>
-                    </span>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+              <div className="space-y-1.5 pt-2">
+                <label
+                  htmlFor="excluded-handles"
+                  className="block text-xs font-medium text-[#071B3A]"
+                >
+                  Excluded handles
+                </label>
+                <input
+                  id="excluded-handles"
+                  type="text"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={excludedHandlesInput}
+                  onChange={(e) => setExcludedHandlesInput(e.target.value)}
+                  placeholder="@zomato_agent, @rival_co"
+                  className="pulse-input w-full border border-[#E3E8F0] bg-[#FFFFFF] px-3 font-mono text-xs text-[#071B3A] placeholder:text-[#55647A]"
+                />
+              </div>
+            </fieldset>
+
+            {/* Match threshold */}
+            <div className="space-y-2 border-t border-[#E3E8F0] pt-4">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="agent-threshold"
+                  className="text-sm font-medium text-[#071B3A]"
+                >
+                  Match threshold
+                </label>
+                <span className="text-sm font-semibold text-[#0B63E5] tabular-nums">
+                  {minThreshold.toFixed(2)}
+                </span>
+              </div>
+              <input
+                id="agent-threshold"
+                type="range"
+                min="0.55"
+                max="0.95"
+                step="0.01"
+                value={minThreshold}
+                onChange={(e) => setMinThreshold(parseFloat(e.target.value))}
+                className="w-full accent-[#0B63E5]"
+              />
+              <div className="flex justify-between text-xs text-[#55647A] tabular-nums">
+                <span>0.55</span>
+                <span>0.95</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-[#E3E8F0] pt-4">
+              <button
+                type="button"
+                onClick={() => addDialogRef.current?.close()}
+                className="inline-flex min-h-[44px] items-center rounded-lg border border-[#E3E8F0] bg-[#FFFFFF] px-4 text-sm font-medium text-[#55647A] hover:bg-[#F6F8FB] hover:text-[#071B3A]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#0B63E5] px-5 text-sm font-semibold text-white transition hover:bg-[#0952C2] disabled:opacity-60"
+              >
+                {isSubmitting ? "Saving..." : "Add agent"}
+              </button>
+            </div>
+          </form>
         </div>
-      </section>
-    </div>
+      </dialog>
+    </section>
   );
 }

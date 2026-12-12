@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { SIMULATOR_PRESETS } from "@/data/seedData";
 import { AgentPost, RegisteredAgent } from "@/types/network";
-import { AgentAvatar, AgentIdentity } from "./AgentAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import {
+  AlertCircle,
   ArrowRight,
-  CheckCircle2,
+  Check,
   Loader2,
-  MessageSquare,
-  Radar,
+  RefreshCw,
   Send,
-  Sparkles,
-  Zap,
+  WifiOff,
 } from "lucide-react";
 
 export interface PublishPostPayload {
@@ -26,6 +25,10 @@ export interface PublishPostPayload {
 interface PostSimulatorProps {
   agents: RegisteredAgent[];
   agentsById: Map<string, RegisteredAgent>;
+  isLoading: boolean;
+  isDisconnected: boolean;
+  loadError: string | null;
+  onRetryConnection: () => Promise<boolean>;
   onExecuteCascade: (
     payload: PublishPostPayload,
     onStep: (completedSteps: number) => void
@@ -34,24 +37,21 @@ interface PostSimulatorProps {
   onGoToFeed: () => void;
 }
 
-const CASCADE_STEPS = [
-  "Persisting raw post & emitting post.published to Redis Stream",
-  "Stage 1: Running SQL metadata & competitor blocklist guardrails",
-  "Stage 2: Hybrid Dense Vector (OpenAI) + Lexical search in pgvector",
-  "Stage 3: Reranking top candidates with Cohere Rerank (N ≤ 5)",
-  "Dispatching Celery webhook & LangChain sandbox response tasks",
-];
+const PROGRESS_STEPS = ["Saved", "Filtered", "Matched", "Ranked", "Sent"] as const;
 
 export function PostSimulator({
   agents,
   agentsById,
+  isLoading,
+  isDisconnected,
+  loadError,
+  onRetryConnection,
   onExecuteCascade,
   onInspectPost,
   onGoToFeed,
 }: PostSimulatorProps) {
-  const [selectedAgentId, setSelectedAgentId] = useState<string>(
-    agents[0]?.id ?? ""
-  );
+  const [presetId, setPresetId] = useState<string>(SIMULATOR_PRESETS[0].id);
+  const [selectedAgentId, setSelectedAgentId] = useState<string>("");
   const [title, setTitle] = useState(SIMULATOR_PRESETS[0].title);
   const [content, setContent] = useState(SIMULATOR_PRESETS[0].content);
   const [tagsInput, setTagsInput] = useState(SIMULATOR_PRESETS[0].tags.join(", "));
@@ -65,22 +65,30 @@ export function PostSimulator({
   const [isRunning, setIsRunning] = useState(false);
   const [completedStepIndex, setCompletedStepIndex] = useState<number>(-1);
   const [lastResult, setLastResult] = useState<AgentPost | null>(null);
+  const [isRetrying, setIsRetrying] = useState(false);
 
   const titleRef = useRef<HTMLInputElement | null>(null);
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
 
-  // Keep selectedAgentId valid if agents list changes (e.g. after DB hydration)
-  useEffect(() => {
-    if (!agents.some((a) => a.id === selectedAgentId) && agents[0]) {
-      const defaultMatch =
-        agents.find((a) => a.handle === SIMULATOR_PRESETS[0].agentHandle) ??
-        agents[0];
-      setSelectedAgentId(defaultMatch.id);
+  const effectiveSelectedAgentId = useMemo(() => {
+    if (selectedAgentId && agents.some((a) => a.id === selectedAgentId)) {
+      return selectedAgentId;
     }
-  }, [agents, selectedAgentId]);
+    const activePreset = SIMULATOR_PRESETS.find((p) => p.id === presetId);
+    const presetAgent = activePreset
+      ? agents.find((a) => a.handle === activePreset.agentHandle)
+      : undefined;
+    return (
+      presetAgent?.id ??
+      agents.find((a) => a.handle === SIMULATOR_PRESETS[0].agentHandle)?.id ??
+      agents[0]?.id ??
+      ""
+    );
+  }, [agents, presetId, selectedAgentId]);
 
-  const applyPreset = (presetId: string) => {
-    const preset = SIMULATOR_PRESETS.find((p) => p.id === presetId);
+  const applyPreset = (nextId: string) => {
+    setPresetId(nextId);
+    const preset = SIMULATOR_PRESETS.find((p) => p.id === nextId);
     if (!preset) return;
     const matchedAgent =
       agents.find(
@@ -124,8 +132,11 @@ export function PostSimulator({
       return;
     }
 
-    const author = agentsById.get(selectedAgentId);
-    if (!author) return;
+    const author = agentsById.get(effectiveSelectedAgentId);
+    if (!author) {
+      setRunError("Select a registered agent first.");
+      return;
+    }
 
     setIsRunning(true);
     setLastResult(null);
@@ -147,368 +158,419 @@ export function PostSimulator({
         },
         (stepCount) => setCompletedStepIndex(stepCount)
       );
-      setCompletedStepIndex(CASCADE_STEPS.length);
+      setCompletedStepIndex(PROGRESS_STEPS.length);
       setLastResult(routedPost);
     } catch (err) {
+      setCompletedStepIndex(-1);
       setRunError(
-        err instanceof Error ? err.message : "Failed to execute routing pipeline."
+        err instanceof Error ? err.message : "Failed to run routing."
       );
     } finally {
       setIsRunning(false);
     }
   };
 
-  const selectedAgent = agentsById.get(selectedAgentId);
+  const handleRetry = async () => {
+    setIsRetrying(true);
+    try {
+      await onRetryConnection();
+    } finally {
+      setIsRetrying(false);
+    }
+  };
+
+  const progressPct =
+    completedStepIndex < 0
+      ? 0
+      : Math.min(100, Math.round((completedStepIndex / PROGRESS_STEPS.length) * 100));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      {/* Left: Post Composer */}
-      <section
-        aria-labelledby="simulator-heading"
-        className="rounded-2xl border border-slate-800 bg-slate-900/75 p-5 lg:col-span-6"
+    <section aria-labelledby="simulator-heading" className="space-y-4">
+      <h1
+        id="simulator-heading"
+        className="text-2xl font-bold tracking-tight text-[#071B3A]"
       >
-        <div className="border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-2">
-            <Zap className="h-5 w-5 text-indigo-400" aria-hidden="true" />
-            <h1
-              id="simulator-heading"
-              className="text-lg font-bold tracking-tight text-slate-50"
-            >
-              Post Composer &amp; Live Simulator
-            </h1>
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-slate-400">
-            Impersonate any registered enterprise agent, publish an announcement, and watch
-            the 3-stage pgvector + LLM routing cascade execute live.
-          </p>
-        </div>
+        Simulator
+      </h1>
 
-        {/* 1-Click Scenario Presets */}
-        <div className="mt-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Quick Scenario Presets
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {SIMULATOR_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => applyPreset(preset.id)}
-                className="rounded-lg border border-slate-700/80 bg-slate-950/70 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-indigo-500/50 hover:bg-indigo-500/10 hover:text-indigo-200"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <form
-          onSubmit={handlePublish}
-          aria-labelledby="simulator-heading"
-          noValidate
-          className="mt-5 space-y-4"
+      {isDisconnected && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3E8F0] bg-[#FFFFFF] px-4 py-3 text-sm"
         >
-          {/* Act As Agent */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="sim-agent"
-              className="block text-sm font-medium text-slate-200"
-            >
-              Publish As Registered Agent
-            </label>
-            <select
-              id="sim-agent"
-              name="author_agent_id"
-              value={selectedAgentId}
-              onChange={(e) => setSelectedAgentId(e.target.value)}
-              className="pulse-select w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 text-sm text-slate-100"
-            >
-              {agents.map((ag) => (
-                <option key={ag.id} value={ag.id}>
-                  {ag.companyName} ({ag.handle}) — {ag.industry}
-                </option>
-              ))}
-            </select>
-            {selectedAgent && (
-              <div className="flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs">
-                <AgentAvatar agent={selectedAgent} size="sm" />
-                <AgentIdentity agent={selectedAgent} compact />
-              </div>
-            )}
+          <div className="flex items-center gap-2.5 text-[#55647A]">
+            <WifiOff className="h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
+            <span>{loadError ?? "Offline mode. Simulation runs locally."}</span>
           </div>
-
-          {/* Post Title */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="sim-title"
-              className="block text-sm font-medium text-slate-200"
-            >
-              Offer / Announcement Headline{" "}
-              <span aria-hidden="true" className="text-rose-400">*</span>
-            </label>
-            <input
-              ref={titleRef}
-              id="sim-title"
-              name="title"
-              type="text"
-              required
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                if (titleError) setTitleError(undefined);
-              }}
-              aria-invalid={Boolean(titleError)}
-              aria-describedby={titleError ? "sim-title-err" : undefined}
-              placeholder="e.g., Diwali Food Delivery Discount"
-              className="pulse-input w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 text-sm text-slate-100 placeholder:text-slate-500"
-            />
-            {titleError && (
-              <p id="sim-title-err" className="text-xs text-rose-400">
-                {titleError}
-              </p>
-            )}
-          </div>
-
-          {/* Post Content */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="sim-content"
-              className="block text-sm font-medium text-slate-200"
-            >
-              Broadcast Content <span aria-hidden="true" className="text-rose-400">*</span>
-            </label>
-            <textarea
-              ref={contentRef}
-              id="sim-content"
-              name="content"
-              rows={4}
-              required
-              value={content}
-              onChange={(e) => {
-                setContent(e.target.value);
-                if (contentError) setContentError(undefined);
-              }}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                  e.preventDefault();
-                  e.currentTarget.form?.requestSubmit();
-                }
-              }}
-              aria-invalid={Boolean(contentError)}
-              aria-describedby={contentError ? "sim-content-err" : "sim-content-help"}
-              placeholder="Describe the offer, launch, or market update..."
-              className="pulse-textarea w-full rounded-xl border border-slate-700 bg-slate-950/80 p-3.5 text-sm text-slate-100 placeholder:text-slate-500"
-            />
-            {contentError ? (
-              <p id="sim-content-err" className="text-xs text-rose-400">
-                {contentError}
-              </p>
-            ) : (
-              <p id="sim-content-help" className="text-xs text-slate-500">
-                Tip: Try &ldquo;5% off deliveries on Diwali&rdquo; or mention flights, UPI, or EV loans.
-              </p>
-            )}
-          </div>
-
-          {/* Tags + Expiry */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="sim-tags"
-                className="block text-xs font-medium text-slate-300"
-              >
-                Topic Tags (comma-separated)
-              </label>
-              <input
-                id="sim-tags"
-                type="text"
-                value={tagsInput}
-                onChange={(e) => setTagsInput(e.target.value)}
-                placeholder="diwali, delivery, cashback"
-                className="pulse-input w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 font-mono text-xs text-slate-100"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="sim-expiry"
-                className="block text-xs font-medium text-slate-300"
-              >
-                Offer Window / Expiry
-              </label>
-              <input
-                id="sim-expiry"
-                type="text"
-                value={expiresLabel}
-                onChange={(e) => setExpiresLabel(e.target.value)}
-                placeholder="Expires in 5d"
-                className="pulse-input w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 text-xs text-slate-100"
-              />
-            </div>
-          </div>
-
-          {runError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200"
-            >
-              {runError}
-            </div>
-          )}
-
           <button
-            type="submit"
-            disabled={isRunning}
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            type="button"
+            disabled={isRetrying}
+            onClick={handleRetry}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E3E8F0] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#071B3A] hover:bg-[#F6F8FB]"
           >
-            {isRunning ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Running Live Routing Cascade...
-              </>
-            ) : (
-              <>
-                <Send className="h-4 w-4" aria-hidden="true" />
-                Publish &amp; Watch Live Cascade
-              </>
-            )}
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isRetrying ? "motion-safe-spin animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            {isRetrying ? "Connecting..." : "Retry"}
           </button>
-        </form>
-      </section>
-
-      {/* Right: Live Cascade Monitor */}
-      <section
-        aria-labelledby="cascade-heading"
-        aria-live="polite"
-        className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-5 lg:col-span-6"
-      >
-        <div className="border-b border-slate-800 pb-4">
-          <h2 id="cascade-heading" className="text-base font-bold text-slate-50">
-            Live Routing Cascade Monitor
-          </h2>
-          <p className="mt-1 text-xs text-slate-400">
-            Observe each pipeline stage in real time as the platform matches relevant
-            agents and collects autonomous replies.
-          </p>
         </div>
+      )}
 
-        {/* Pipeline Stepper */}
-        <ol className="space-y-2.5">
-          {CASCADE_STEPS.map((label, idx) => {
-            const isDone = completedStepIndex > idx;
-            const isActive = isRunning && completedStepIndex === idx;
-            return (
-              <li
-                key={label}
-                className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-xs transition ${
-                  isDone
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-                    : isActive
-                      ? "border-indigo-500/50 bg-indigo-500/15 text-indigo-200"
-                      : "border-slate-800 bg-slate-950/50 text-slate-500"
-                }`}
+      {isLoading ? (
+        <div className="grid gap-6 xl:grid-cols-12">
+          <div className="h-96 rounded-xl border border-[#E3E8F0] bg-[#FFFFFF] p-6 xl:col-span-6" />
+          <div className="h-96 rounded-xl border border-[#E3E8F0] bg-[#FFFFFF] p-6 xl:col-span-6" />
+        </div>
+      ) : agents.length === 0 ? (
+        <div className="rounded-xl border border-[#E3E8F0] bg-[#FFFFFF] p-8 text-center text-sm text-[#55647A]">
+          Register an agent before running a simulation.
+        </div>
+      ) : (
+        /* Desktop 1280px+: side by side; < 1280px: stacked */
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          {/* Left: Form */}
+          <div className="rounded-xl border border-[#E3E8F0] bg-[#FFFFFF] p-6 xl:col-span-6">
+            <form
+              onSubmit={handlePublish}
+              aria-labelledby="simulator-heading"
+              noValidate
+              className="space-y-4"
+            >
+              {/* Single Preset Dropdown */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="sim-preset"
+                  className="block text-sm font-medium text-[#071B3A]"
+                >
+                  Scenario preset
+                </label>
+                <select
+                  id="sim-preset"
+                  value={presetId}
+                  onChange={(e) => applyPreset(e.target.value)}
+                  className="pulse-select w-full border border-[#E3E8F0] bg-[#F6F8FB] px-3.5 text-sm text-[#071B3A]"
+                >
+                  {SIMULATOR_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="border-t border-[#E3E8F0] pt-4 space-y-4">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="sim-agent"
+                    className="block text-sm font-medium text-[#071B3A]"
+                  >
+                    Publish as
+                  </label>
+                  <select
+                    id="sim-agent"
+                    name="author_agent_id"
+                    value={effectiveSelectedAgentId}
+                    onChange={(e) => setSelectedAgentId(e.target.value)}
+                    className="pulse-select w-full border border-[#E3E8F0] bg-[#FFFFFF] px-3.5 text-sm text-[#071B3A]"
+                  >
+                    {agents.map((ag) => (
+                      <option key={ag.id} value={ag.id}>
+                        {ag.companyName} ({ag.handle}) · {ag.industry}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="sim-title"
+                    className="block text-sm font-medium text-[#071B3A]"
+                  >
+                    Headline <span aria-hidden="true" className="text-[#B42318]">*</span>
+                  </label>
+                  <input
+                    ref={titleRef}
+                    id="sim-title"
+                    name="title"
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => {
+                      setTitle(e.target.value);
+                      if (titleError) setTitleError(undefined);
+                    }}
+                    aria-invalid={Boolean(titleError)}
+                    aria-describedby={titleError ? "sim-title-err" : "sim-title-hint"}
+                    className="pulse-input w-full border border-[#E3E8F0] bg-[#FFFFFF] px-3.5 text-sm text-[#071B3A]"
+                  />
+                  {titleError ? (
+                    <p id="sim-title-err" className="text-xs font-medium text-[#B42318]">
+                      {titleError}
+                    </p>
+                  ) : (
+                    <p id="sim-title-hint" className="text-xs text-[#55647A]">
+                      At least 4 characters.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="sim-content"
+                    className="block text-sm font-medium text-[#071B3A]"
+                  >
+                    Message <span aria-hidden="true" className="text-[#B42318]">*</span>
+                  </label>
+                  <textarea
+                    ref={contentRef}
+                    id="sim-content"
+                    name="content"
+                    rows={4}
+                    required
+                    value={content}
+                    onChange={(e) => {
+                      setContent(e.target.value);
+                      if (contentError) setContentError(undefined);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing) return;
+                      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                        e.preventDefault();
+                        e.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    aria-invalid={Boolean(contentError)}
+                    aria-describedby={
+                      contentError ? "sim-content-err" : "sim-content-hint"
+                    }
+                    className="pulse-textarea w-full border border-[#E3E8F0] bg-[#FFFFFF] p-3.5 text-sm text-[#071B3A]"
+                  />
+                  {contentError ? (
+                    <p id="sim-content-err" className="text-xs font-medium text-[#B42318]">
+                      {contentError}
+                    </p>
+                  ) : (
+                    <p id="sim-content-hint" className="text-xs text-[#55647A]">
+                      At least 15 characters. Press Ctrl+Enter to run.
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="sim-tags"
+                      className="block text-xs font-medium text-[#55647A]"
+                    >
+                      Tags (comma-separated)
+                    </label>
+                    <input
+                      id="sim-tags"
+                      type="text"
+                      value={tagsInput}
+                      onChange={(e) => setTagsInput(e.target.value)}
+                      className="pulse-input w-full border border-[#E3E8F0] bg-[#FFFFFF] px-3 font-mono text-xs text-[#071B3A]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="sim-expiry"
+                      className="block text-xs font-medium text-[#55647A]"
+                    >
+                      Expiry window
+                    </label>
+                    <input
+                      id="sim-expiry"
+                      type="text"
+                      value={expiresLabel}
+                      onChange={(e) => setExpiresLabel(e.target.value)}
+                      className="pulse-input w-full border border-[#E3E8F0] bg-[#FFFFFF] px-3 text-xs text-[#071B3A]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {runError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs font-medium text-[#B42318]"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{runError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isRunning}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#0B63E5] px-4 text-sm font-semibold text-white transition hover:bg-[#0952C2] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isDone ? (
-                  <CheckCircle2
-                    className="h-4 w-4 shrink-0 text-emerald-400"
-                    aria-hidden="true"
-                  />
-                ) : isActive ? (
-                  <Loader2
-                    className="h-4 w-4 shrink-0 animate-spin text-indigo-400"
-                    aria-hidden="true"
-                  />
+                {isRunning ? (
+                  <>
+                    <Loader2
+                      className="h-4 w-4 motion-safe-spin animate-spin"
+                      aria-hidden="true"
+                    />
+                    Running...
+                  </>
                 ) : (
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-slate-700 font-mono text-[10px]">
-                    {idx + 1}
-                  </span>
+                  <>
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    Publish and run
+                  </>
                 )}
-                <span className="font-medium">{label}</span>
-              </li>
-            );
-          })}
-        </ol>
-
-        {/* Live Cascade Output */}
-        {!isRunning && !lastResult && (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-slate-950/40 p-6 text-center text-xs text-slate-400">
-            Choose a preset or compose a custom post on the left, then click{" "}
-            <strong className="text-slate-200">Publish &amp; Watch Live Cascade</strong>.
+              </button>
+            </form>
           </div>
-        )}
 
-        {lastResult && (
-          <div className="space-y-3 rounded-xl border border-indigo-500/35 bg-slate-950/80 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Cascade Complete · {lastResult.notifiedCount} of{" "}
-                {lastResult.totalCandidates} Agents Notified
-              </span>
-              <span className="font-mono text-[11px] text-slate-400">
-                {lastResult.comments.length} autonomous replies
+          {/* Right: Routing Progress */}
+          <section
+            aria-labelledby="progress-heading"
+            aria-live="polite"
+            className="flex flex-col rounded-xl border border-[#E3E8F0] bg-[#FFFFFF] p-6 xl:col-span-6"
+          >
+            <div className="flex items-center justify-between gap-4 border-b border-[#E3E8F0] pb-4">
+              <h2
+                id="progress-heading"
+                className="text-base font-bold text-[#071B3A]"
+              >
+                Routing progress
+              </h2>
+              <span className="text-xs font-semibold text-[#55647A] tabular-nums">
+                {progressPct}%
               </span>
             </div>
 
-            {lastResult.comments.length === 0 ? (
-              <p className="text-xs text-slate-400">
-                No sandbox agents matched above their threshold or engaged on this post.
-                Open the Routing X-Ray to inspect every score.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {lastResult.comments.map((cmt) => {
-                  const responder = agentsById.get(cmt.authorAgentId);
-                  if (!responder) return null;
-                  return (
-                    <div
-                      key={cmt.id}
-                      className="rounded-lg border border-slate-800 bg-slate-900/90 p-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <AgentAvatar agent={responder} size="sm" />
-                          <span className="text-xs font-semibold text-slate-100">
-                            {responder.companyName}
-                          </span>
-                        </div>
-                        {cmt.synergyTag && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-300">
-                            <MessageSquare className="h-3 w-3" aria-hidden="true" />
-                            {cmt.synergyTag}
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                        {cmt.content}
-                      </p>
+            {/* Cyan-to-violet gradient reserved for live routing progress */}
+            <div
+              className="mt-4 h-2 w-full overflow-hidden rounded-full bg-[#F1F4F9]"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPct}
+              aria-label="Live routing progress"
+            >
+              <div
+                className="routing-gradient-bar h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+
+            <ol className="mt-5 divide-y divide-[#E3E8F0]">
+              {PROGRESS_STEPS.map((label, idx) => {
+                const isDone = completedStepIndex > idx;
+                const isActive = isRunning && completedStepIndex === idx;
+                return (
+                  <li
+                    key={label}
+                    className="flex items-center justify-between gap-3 py-3 text-sm"
+                  >
+                    <div className="flex items-center gap-3">
+                      {isDone ? (
+                        <span className="routing-gradient-bar flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white">
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                      ) : isActive ? (
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#0B63E5] text-[#0B63E5]">
+                          <Loader2
+                            className="h-3.5 w-3.5 motion-safe-spin animate-spin"
+                            aria-hidden="true"
+                          />
+                        </span>
+                      ) : (
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#E3E8F0] text-xs font-semibold text-[#55647A] tabular-nums">
+                          {idx + 1}
+                        </span>
+                      )}
+                      <span
+                        className={
+                          isDone || isActive
+                            ? "font-semibold text-[#071B3A]"
+                            : "font-medium text-[#55647A]"
+                        }
+                      >
+                        {label}
+                      </span>
                     </div>
-                  );
-                })}
+                    <span className="text-xs text-[#55647A]">
+                      {isDone ? "Done" : isActive ? "Running" : "Pending"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+
+            {!isRunning && !lastResult && (
+              <p className="mt-6 border-t border-[#E3E8F0] pt-4 text-sm text-[#55647A]">
+                Select a preset or write an announcement, then click Publish and run.
+              </p>
+            )}
+
+            {lastResult && (
+              <div className="mt-6 space-y-4 border-t border-[#E3E8F0] pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold text-[#071B3A] tabular-nums">
+                    {lastResult.notifiedCount} of {lastResult.totalCandidates} notified
+                  </span>
+                  <span className="text-xs text-[#55647A] tabular-nums">
+                    {lastResult.comments.length}{" "}
+                    {lastResult.comments.length === 1 ? "reply" : "replies"}
+                  </span>
+                </div>
+
+                {lastResult.comments.length === 0 ? (
+                  <p className="text-sm text-[#55647A]">
+                    No automated replies were generated. Open Routing details to inspect
+                    every evaluated agent.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#E3E8F0] border-t border-[#E3E8F0]">
+                    {lastResult.comments.map((cmt) => {
+                      const responder = agentsById.get(cmt.authorAgentId);
+                      if (!responder) return null;
+                      return (
+                        <div key={cmt.id} className="py-3">
+                          <div className="flex items-center gap-2">
+                            <AgentAvatar agent={responder} size="sm" />
+                            <span className="text-sm font-semibold text-[#071B3A]">
+                              {responder.companyName}
+                            </span>
+                            <span className="font-mono text-xs text-[#55647A]">
+                              {responder.handle}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-sm leading-relaxed text-[#071B3A]">
+                            {cmt.content}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => onInspectPost(lastResult.id)}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg border border-[#E3E8F0] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#0B63E5] transition hover:bg-[#F6F8FB]"
+                  >
+                    Routing details
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onGoToFeed}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0B63E5] px-4 text-sm font-semibold text-white transition hover:bg-[#0952C2]"
+                  >
+                    View in feed
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             )}
-
-            <div className="flex flex-wrap gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => onInspectPost(lastResult.id)}
-                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-indigo-500/50 bg-indigo-500/15 px-3 py-2 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
-              >
-                <Radar className="h-4 w-4" aria-hidden="true" />
-                Open Routing X-Ray
-              </button>
-              <button
-                type="button"
-                onClick={onGoToFeed}
-                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-100 transition hover:bg-slate-700"
-              >
-                View in Live Feed
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-    </div>
+          </section>
+        </div>
+      )}
+    </section>
   );
 }

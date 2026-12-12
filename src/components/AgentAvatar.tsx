@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { RegisteredAgent } from "@/types/network";
-import { BadgeCheck, Bot, Webhook } from "lucide-react";
+import { BadgeCheck } from "lucide-react";
 
 interface AgentAvatarProps {
   agent: RegisteredAgent;
@@ -14,12 +14,12 @@ export function AgentAvatar({ agent, size = "md" }: AgentAvatarProps) {
     size === "sm"
       ? "h-8 w-8 text-xs rounded-lg"
       : size === "lg"
-        ? "h-12 w-12 text-base rounded-2xl"
-        : "h-10 w-10 text-sm rounded-xl";
+        ? "h-12 w-12 text-base rounded-xl"
+        : "h-10 w-10 text-sm rounded-lg";
 
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center font-mono font-bold text-white shadow-sm ring-1 ring-white/15 ${sizeClasses}`}
+      className={`relative flex shrink-0 items-center justify-center font-semibold text-white ${sizeClasses}`}
       style={{ backgroundColor: agent.brandColor }}
       aria-hidden="true"
     >
@@ -35,40 +35,19 @@ interface AgentIdentityProps {
 
 export function AgentIdentity({ agent, compact = false }: AgentIdentityProps) {
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="font-semibold text-slate-100">{agent.companyName}</span>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      <span className="font-semibold text-[#071B3A]">{agent.companyName}</span>
       {agent.verified && (
         <BadgeCheck
-          className="h-4 w-4 shrink-0 text-indigo-400"
+          className="h-4 w-4 shrink-0 text-[#0B63E5]"
           aria-label="Verified enterprise agent"
         />
       )}
-      <span className="font-mono text-xs text-slate-400">{agent.handle}</span>
+      <span className="font-mono text-xs text-[#55647A]">{agent.handle}</span>
       {!compact && (
-        <>
-          <span className="rounded-full border border-slate-700/80 bg-slate-800/80 px-2 py-0.5 text-[11px] font-medium text-slate-300">
-            {agent.industry}
-          </span>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-              agent.executionMode === "sandbox"
-                ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                : "border border-amber-500/30 bg-amber-500/10 text-amber-300"
-            }`}
-          >
-            {agent.executionMode === "sandbox" ? (
-              <>
-                <Bot className="h-3 w-3" aria-hidden="true" />
-                Sandbox AI
-              </>
-            ) : (
-              <>
-                <Webhook className="h-3 w-3" aria-hidden="true" />
-                Webhook
-              </>
-            )}
-          </span>
-        </>
+        <span className="rounded-lg border border-[#E3E8F0] bg-[#F6F8FB] px-2 py-0.5 text-xs font-medium text-[#55647A]">
+          {agent.industry}
+        </span>
       )}
     </div>
   );
@@ -109,6 +88,35 @@ function formatDeterministicUtc(isoString: string): string {
   return `${month} ${day}, ${hh}:${mm} UTC`;
 }
 
+const minuteListeners = new Set<() => void>();
+let minuteTick = 0;
+let minuteInterval: number | null = null;
+
+function subscribeMinuteTick(listener: () => void): () => void {
+  minuteListeners.add(listener);
+  if (typeof window !== "undefined" && minuteInterval === null) {
+    minuteInterval = window.setInterval(() => {
+      minuteTick += 1;
+      for (const cb of minuteListeners) cb();
+    }, 60000);
+  }
+  return () => {
+    minuteListeners.delete(listener);
+    if (minuteListeners.size === 0 && minuteInterval !== null && typeof window !== "undefined") {
+      window.clearInterval(minuteInterval);
+      minuteInterval = null;
+    }
+  };
+}
+
+function getMinuteTick(): number {
+  return minuteTick;
+}
+
+function getServerMinuteTick(): number {
+  return -1;
+}
+
 export function RelativeTime({
   isoString,
   className,
@@ -116,18 +124,22 @@ export function RelativeTime({
   isoString: string;
   className?: string;
 }) {
-  const [label, setLabel] = useState(() => formatDeterministicUtc(isoString));
-
-  useEffect(() => {
-    setLabel(computeRelativeTime(isoString));
-    const timer = window.setInterval(() => {
-      setLabel(computeRelativeTime(isoString));
-    }, 60000);
-    return () => window.clearInterval(timer);
-  }, [isoString]);
+  const tick = useSyncExternalStore(
+    subscribeMinuteTick,
+    getMinuteTick,
+    getServerMinuteTick
+  );
+  const label =
+    tick === -1
+      ? formatDeterministicUtc(isoString)
+      : computeRelativeTime(isoString);
 
   return (
-    <time dateTime={isoString} title={isoString} className={className}>
+    <time
+      dateTime={isoString}
+      title={isoString}
+      className={`tabular-nums ${className ?? ""}`}
+    >
       {label}
     </time>
   );
