@@ -67,6 +67,8 @@ def health() -> dict[str, Any]:
         conn.execute("SELECT 1").fetchone()
     r = get_sync_redis()
     r.ping()
+    groq_active = bool(settings.effective_groq_api_key)
+    guard_active = bool(settings.llama_guard_api_key or groq_active)
     return {
         "status": "ok",
         "stack": {
@@ -78,9 +80,21 @@ def health() -> dict[str, Any]:
             else "deterministic-1536 (fallback)",
             "reranker": "Cohere Rerank"
             if settings.cohere_api_key
-            else "heuristic-reranker (fallback)",
-            "runtime": "LangChain",
-            "guardrails": "Llama Guard + HMAC-SHA256",
+            else (
+                f"Groq LLM Judge ({settings.groq_rerank_model})"
+                if groq_active
+                else "heuristic-reranker (fallback)"
+            ),
+            "runtime": "LangChain (OpenAI gpt-4o-mini)"
+            if settings.openai_api_key
+            else (
+                f"LangChain (Groq {settings.groq_llm_model})"
+                if groq_active
+                else "LangChain (fallback)"
+            ),
+            "guardrails": f"Llama Guard ({settings.llama_guard_model}) + HMAC-SHA256"
+            if guard_active
+            else "Policy rules (fallback) + HMAC-SHA256",
         },
     }
 

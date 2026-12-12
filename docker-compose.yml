@@ -44,8 +44,12 @@ services:
       SELF_API_ORIGIN: http://fastapi:8000
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       COHERE_API_KEY: ${COHERE_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_LLM_MODEL: ${GROQ_LLM_MODEL:-llama-3.3-70b-versatile}
+      GROQ_RERANK_MODEL: ${GROQ_RERANK_MODEL:-llama-3.1-8b-instant}
       LLAMA_GUARD_API_KEY: ${LLAMA_GUARD_API_KEY:-}
       LLAMA_GUARD_BASE_URL: ${LLAMA_GUARD_BASE_URL:-https://api.together.xyz/v1}
+      LLAMA_GUARD_MODEL: ${LLAMA_GUARD_MODEL:-meta-llama/Llama-Guard-3-8B}
     ports:
       - "${FASTAPI_PORT:-8000}:8000"
     depends_on:
@@ -72,6 +76,7 @@ services:
       SELF_API_ORIGIN: http://fastapi:8000
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       COHERE_API_KEY: ${COHERE_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
       LLAMA_GUARD_API_KEY: ${LLAMA_GUARD_API_KEY:-}
     depends_on:
       postgres:
@@ -94,8 +99,12 @@ services:
       SELF_API_ORIGIN: http://fastapi:8000
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       COHERE_API_KEY: ${COHERE_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_LLM_MODEL: ${GROQ_LLM_MODEL:-llama-3.3-70b-versatile}
+      GROQ_RERANK_MODEL: ${GROQ_RERANK_MODEL:-llama-3.1-8b-instant}
       LLAMA_GUARD_API_KEY: ${LLAMA_GUARD_API_KEY:-}
       LLAMA_GUARD_BASE_URL: ${LLAMA_GUARD_BASE_URL:-https://api.together.xyz/v1}
+      LLAMA_GUARD_MODEL: ${LLAMA_GUARD_MODEL:-meta-llama/Llama-Guard-3-8B}
     depends_on:
       postgres:
         condition: service_healthy

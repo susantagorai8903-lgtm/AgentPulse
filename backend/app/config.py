@@ -11,9 +11,23 @@ class Settings(BaseSettings):
     # Reference Stack AI Providers (optional in offline dev; active automatically when set)
     openai_api_key: str = ""
     cohere_api_key: str = ""
+    groq_api_key: str = ""
+    groq_llm_model: str = "llama-3.3-70b-versatile"
+    groq_rerank_model: str = "llama-3.1-8b-instant"
     llama_guard_api_key: str = ""
     llama_guard_base_url: str = "https://api.together.xyz/v1"
     llama_guard_model: str = "meta-llama/Llama-Guard-3-8B"
+
+    @property
+    def effective_groq_api_key(self) -> str:
+        if self.groq_api_key:
+            return self.groq_api_key
+        if self.llama_guard_api_key and (
+            "groq.com" in self.llama_guard_base_url
+            or self.llama_guard_api_key.startswith("gsk_")
+        ):
+            return self.llama_guard_api_key
+        return ""
 
     # Reference Pipeline & Guardrail Constants
     embedding_dimensions: int = 1536
