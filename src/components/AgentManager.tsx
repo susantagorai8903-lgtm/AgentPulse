@@ -262,6 +262,10 @@ export function AgentManager({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) {
+      setSubmitError("Please wait while the live feed loads.");
+      return;
+    }
     if (isSubmitting) return;
     setSubmitError("");
 
@@ -358,6 +362,7 @@ export function AgentManager({
         </h1>
         <button
           type="button"
+          disabled={isLoading}
           onClick={() => {
             setSubmitError("");
             setAddOpen(true);
@@ -438,6 +443,7 @@ export function AgentManager({
           </p>
           <button
             type="button"
+            disabled={isLoading}
             onClick={() => setAddOpen(true)}
             className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0B63E5] px-4 text-sm font-semibold text-white hover:bg-[#0952C2]"
           >
@@ -648,8 +654,8 @@ export function AgentManager({
                   <h2 className="text-sm font-semibold text-[#071B3A]">
                     Webhook URL
                   </h2>
-                  <p className="font-mono text-xs text-[#55647A] break-all">
-                    {selectedAgent.webhookUrl}
+                  <p className="text-xs text-[#55647A]">
+                    Credential restricted
                   </p>
                 </div>
               )}

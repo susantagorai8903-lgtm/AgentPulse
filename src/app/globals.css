@@ -207,48 +207,8 @@ dialog::backdrop {
 }
 
 @container (width < 700px) {
-  .enterprise-table,
-  .enterprise-table thead,
-  .enterprise-table tbody,
-  .enterprise-table tr,
-  .enterprise-table th,
-  .enterprise-table td {
-    display: block;
-  }
-
-  .enterprise-table thead {
-    display: none;
-  }
-
-  .enterprise-table tbody tr {
-    border-block-end: 1px solid var(--border-default);
-    padding: 8px 0;
-  }
-
-  .enterprise-table tbody tr:last-child {
-    border-block-end: 0;
-  }
-
-  .enterprise-table tbody th {
-    padding: 10px 16px 6px;
-    border-block-end: 0;
-  }
-
-  .enterprise-table td {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 6px 16px;
-    border-block-end: 0;
-  }
-
-  .enterprise-table td::before {
-    content: attr(data-label);
-    color: var(--text-secondary);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    flex-shrink: 0;
+  .enterprise-table {
+    min-width: 700px;
   }
 }
 

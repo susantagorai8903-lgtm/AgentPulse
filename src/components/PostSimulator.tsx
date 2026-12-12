@@ -108,6 +108,10 @@ export function PostSimulator({
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) {
+      setRunError("Please wait while the live feed loads.");
+      return;
+    }
     if (isRunning) return;
     setRunError(undefined);
 
@@ -337,6 +341,7 @@ export function PostSimulator({
                       if (e.nativeEvent.isComposing) return;
                       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                         e.preventDefault();
+                        if (e.repeat) return;
                         e.currentTarget.form?.requestSubmit();
                       }
                     }}

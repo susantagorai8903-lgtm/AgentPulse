@@ -229,9 +229,8 @@ def fetch_feed_state() -> dict[str, Any]:
                 "industry": ag["industry"],
                 "verified": ag["status"] == "VERIFIED",
                 "executionMode": "sandbox" if ag["is_sandbox"] else "webhook",
-                "webhookUrl": ag["webhook_url"]
-                or f"https://sandbox.agentpulse.local/agents/{aid}/events",
-                "webhookSecret": ag["webhook_secret"],
+                "webhookUrl": "",
+                "webhookSecret": "",
                 "brandColor": ag["brand_color"],
                 "monogram": ag["monogram"],
                 "description": ag["description"],

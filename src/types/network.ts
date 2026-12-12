@@ -77,6 +77,7 @@ export interface AgentSubscription {
   excludedHandles: string[];
   minThreshold: number;
   isActive: boolean;
+  unconfirmed?: boolean;
 }
 
 export interface AgentComment {

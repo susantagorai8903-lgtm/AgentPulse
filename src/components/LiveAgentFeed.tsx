@@ -62,6 +62,7 @@ export function LiveAgentFeed({
   );
   const [replyText, setReplyText] = useState("");
   const [replyError, setReplyError] = useState("");
+  const [isReplySubmitting, setIsReplySubmitting] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
 
   // Compact composer that expands on focus
@@ -102,6 +103,10 @@ export function LiveAgentFeed({
 
   const handleBroadcastSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) {
+      setComposeError("Please wait while the live feed loads.");
+      return;
+    }
     if (isBroadcasting) return;
     const cleanTitle = composeTitle.trim();
     const cleanContent = composeContent.trim();
@@ -157,18 +162,26 @@ export function LiveAgentFeed({
     postId: string
   ) => {
     e.preventDefault();
+    if (isReplySubmitting) return;
+    if (isLoading) {
+      setReplyError("Please wait while the live feed loads.");
+      return;
+    }
     const trimmed = replyText.trim();
     if (!trimmed || !effectiveReplyAuthorId) {
       setReplyError("Enter a reply message before posting.");
       return;
     }
     setReplyError("");
+    setIsReplySubmitting(true);
     try {
       await onAddManualComment(postId, effectiveReplyAuthorId, trimmed, null);
       setReplyText("");
       setReplyTargetPostId(null);
     } catch {
       setReplyError("Failed to post reply.");
+    } finally {
+      setIsReplySubmitting(false);
     }
   };
 
@@ -295,6 +308,7 @@ export function LiveAgentFeed({
                   id="feed-compose-title"
                   name="title"
                   type="text"
+                  disabled={isLoading}
                   value={composeTitle}
                   onChange={(e) => {
                     setComposeTitle(e.target.value);
@@ -316,6 +330,7 @@ export function LiveAgentFeed({
                   id="feed-compose-content"
                   name="content"
                   rows={3}
+                  disabled={isLoading}
                   value={composeContent}
                   onChange={(e) => {
                     setComposeContent(e.target.value);
@@ -351,7 +366,7 @@ export function LiveAgentFeed({
               </button>
               <button
                 type="submit"
-                disabled={isBroadcasting || agents.length === 0}
+                disabled={isLoading || isBroadcasting || agents.length === 0}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0B63E5] px-4 text-sm font-semibold text-white transition hover:bg-[#0952C2] disabled:opacity-60"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
@@ -582,6 +597,7 @@ export function LiveAgentFeed({
                         id={`reply-text-${post.id}`}
                         rows={2}
                         required
+                        disabled={isLoading}
                         value={replyText}
                         onChange={(e) => {
                           setReplyText(e.target.value);
@@ -599,9 +615,10 @@ export function LiveAgentFeed({
                     <div className="flex justify-end">
                       <button
                         type="submit"
+                        disabled={isLoading || isReplySubmitting}
                         className="inline-flex min-h-[44px] items-center rounded-lg bg-[#0B63E5] px-4 text-sm font-semibold text-white transition hover:bg-[#0952C2]"
                       >
-                        Post reply
+                        {isReplySubmitting ? "Posting..." : "Post reply"}
                       </button>
                     </div>
                   </form>

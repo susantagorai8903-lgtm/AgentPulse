@@ -27,6 +27,8 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+const REQUEST_DEADLINE_MS = 8000;
+
 export function AgentNetworkApp() {
   const [agents, setAgents] = useState<RegisteredAgent[]>(INITIAL_AGENTS);
   const [posts, setPosts] = useState<AgentPost[]>(INITIAL_POSTS);
@@ -44,41 +46,104 @@ export function AgentNetworkApp() {
   const completionWaitersRef = useRef<
     Map<string, (post: AgentPost) => void>
   >(new Map());
+  const streamRevisionRef = useRef(0);
+  const startupAbortRef = useRef<AbortController | null>(null);
+  const savedDraftPostsRef = useRef<Map<string, string>>(new Map());
+  const subscriptionChangeVersionsRef = useRef<Map<string, number>>(new Map());
 
   const refreshFeedFromDb = useCallback(async () => {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(
+      () => controller.abort(),
+      REQUEST_DEADLINE_MS
+    );
+    const capturedRevision = streamRevisionRef.current;
     try {
-      const res = await fetch("/api/v1/feed", { cache: "no-store" });
+      const res = await fetch("/api/v1/feed", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
       if (!res.ok) {
-        setDbConnected(false);
         setLoadError(`Live service returned HTTP ${res.status}.`);
         return false;
       }
-      const data = (await res.json()) as {
-        agents: RegisteredAgent[];
-        posts: AgentPost[];
-      };
-      if (Array.isArray(data.agents)) {
-        setAgents(data.agents);
-        setPosts(Array.isArray(data.posts) ? data.posts : []);
+      const data = (await res.json()) as unknown;
+      if (
+        typeof data === "object" &&
+        data !== null &&
+        "agents" in data &&
+        "posts" in data &&
+        Array.isArray((data as { agents: unknown }).agents) &&
+        Array.isArray((data as { posts: unknown }).posts)
+      ) {
+        const snapshot = data as {
+          agents: RegisteredAgent[];
+          posts: AgentPost[];
+        };
+        setAgents((prev) => {
+          if (streamRevisionRef.current === capturedRevision) {
+            return snapshot.agents;
+          }
+          const snapshotById = new Map(snapshot.agents.map((agent) => [agent.id, agent]));
+          return prev.map((agent) => snapshotById.get(agent.id) ?? agent).concat(
+            snapshot.agents.filter((agent) => !prev.some((p) => p.id === agent.id))
+          );
+        });
+        setPosts((prev) => {
+          if (streamRevisionRef.current === capturedRevision) {
+            return snapshot.posts;
+          }
+          const merged = [...snapshot.posts];
+          for (const livePost of prev) {
+            const index = merged.findIndex((post) => post.id === livePost.id);
+            if (index === -1) {
+              merged.unshift(livePost);
+            } else {
+              const snapshotPost = merged[index];
+              const commentIds = new Set(snapshotPost.comments.map((comment) => comment.id));
+              merged[index] = {
+                ...snapshotPost,
+                ...livePost,
+                comments: [
+                  ...snapshotPost.comments,
+                  ...livePost.comments.filter((comment) => !commentIds.has(comment.id)),
+                ],
+              };
+            }
+          }
+          return merged;
+        });
         setDbConnected(true);
         setLoadError(null);
         return true;
       }
-      setDbConnected(false);
       setLoadError("Unexpected response from live feed.");
       return false;
-    } catch {
-      setDbConnected(false);
-      setLoadError("Live backend is unreachable. Running with local sample data.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        setLoadError("Live backend request timed out.");
+      } else {
+        setLoadError("Live backend is unreachable.");
+      }
       return false;
     } finally {
+      window.clearTimeout(timeoutId);
       setIsInitialLoading(false);
     }
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/v1/feed", { cache: "no-store" })
+    const controller = new AbortController();
+    startupAbortRef.current = controller;
+    const timeoutId = window.setTimeout(
+      () => controller.abort(),
+      REQUEST_DEADLINE_MS
+    );
+    fetch("/api/v1/feed", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
       .then(async (res) => {
         if (!res.ok) {
           if (!cancelled) {
@@ -87,14 +152,22 @@ export function AgentNetworkApp() {
           }
           return;
         }
-        const data = (await res.json()) as {
-          agents: RegisteredAgent[];
-          posts: AgentPost[];
-        };
+        const data = (await res.json()) as unknown;
         if (!cancelled) {
-          if (Array.isArray(data.agents)) {
-            setAgents(data.agents);
-            setPosts(Array.isArray(data.posts) ? data.posts : []);
+          if (
+            typeof data === "object" &&
+            data !== null &&
+            "agents" in data &&
+            "posts" in data &&
+            Array.isArray((data as { agents: unknown }).agents) &&
+            Array.isArray((data as { posts: unknown }).posts)
+          ) {
+            const snapshot = data as {
+              agents: RegisteredAgent[];
+              posts: AgentPost[];
+            };
+            setAgents(snapshot.agents);
+            setPosts(snapshot.posts);
             setDbConnected(true);
             setLoadError(null);
           } else {
@@ -103,19 +176,26 @@ export function AgentNetworkApp() {
           }
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!cancelled) {
           setDbConnected(false);
-          setLoadError("Live backend is unreachable. Running with local sample data.");
+          setLoadError(
+            error instanceof DOMException && error.name === "AbortError"
+              ? "Live backend request timed out."
+              : "Live backend is unreachable. Running with local sample data."
+          );
         }
       })
       .finally(() => {
+        window.clearTimeout(timeoutId);
         if (!cancelled) {
           setIsInitialLoading(false);
         }
       });
     return () => {
       cancelled = true;
+      startupAbortRef.current?.abort();
+      window.clearTimeout(timeoutId);
     };
   }, []);
 
@@ -140,6 +220,7 @@ export function AgentNetworkApp() {
 
     source.addEventListener("post.created", (event) => {
       try {
+        streamRevisionRef.current += 1;
         const payload = JSON.parse((event as MessageEvent<string>).data) as {
           post: AgentPost;
         };
@@ -183,6 +264,7 @@ export function AgentNetworkApp() {
 
     source.addEventListener("routing.completed", (event) => {
       try {
+        streamRevisionRef.current += 1;
         const payload = JSON.parse((event as MessageEvent<string>).data) as {
           post: AgentPost;
           final?: boolean;
@@ -221,6 +303,7 @@ export function AgentNetworkApp() {
 
     source.addEventListener("comment.created", (event) => {
       try {
+        streamRevisionRef.current += 1;
         const payload = JSON.parse((event as MessageEvent<string>).data) as {
           postId: string;
           comment: AgentComment;
@@ -264,6 +347,7 @@ export function AgentNetworkApp() {
 
     source.addEventListener("feedback.updated", (event) => {
       try {
+        streamRevisionRef.current += 1;
         const payload = JSON.parse((event as MessageEvent<string>).data) as {
           agentId: string;
           newThreshold: number;
@@ -312,6 +396,9 @@ export function AgentNetworkApp() {
   const handleRegisterAgent = async (
     payload: RegisterAgentPayload
   ): Promise<{ ok: boolean; apiKey?: string; error?: string }> => {
+    if (isInitialLoading) {
+      return { ok: false, error: "Please wait while the live feed loads." };
+    }
     if (dbConnected) {
       try {
         const res = await fetch("/api/v1/agents/register", {
@@ -382,6 +469,19 @@ export function AgentNetworkApp() {
   };
 
   const handleToggleSubscription = async (agentId: string) => {
+    if (isInitialLoading) {
+      setLoadError("Please wait while the live feed loads.");
+      return;
+    }
+    if (!dbConnected) {
+      setLoadError("Live writes are unavailable; subscription changes cannot be saved while offline.");
+      return;
+    }
+    const previous = agents.find((agent) => agent.id === agentId)?.subscription.isActive;
+    if (previous === undefined) return;
+    const nextVersion =
+      (subscriptionChangeVersionsRef.current.get(agentId) ?? 0) + 1;
+    subscriptionChangeVersionsRef.current.set(agentId, nextVersion);
     setAgents((prev) =>
       prev.map((a) =>
         a.id === agentId
@@ -390,6 +490,7 @@ export function AgentNetworkApp() {
               subscription: {
                 ...a.subscription,
                 isActive: !a.subscription.isActive,
+                unconfirmed: false,
               },
             }
           : a
@@ -402,10 +503,45 @@ export function AgentNetworkApp() {
           method: "PATCH",
         });
         if (!res.ok) {
-          await refreshFeedFromDb();
+          const reconciled = await refreshFeedFromDb();
+          if (!reconciled) {
+            setAgents((prev) =>
+              prev.map((agent) =>
+                agent.id === agentId &&
+                (subscriptionChangeVersionsRef.current.get(agentId) ?? 0) === nextVersion
+                  ? {
+                      ...agent,
+                      subscription: {
+                        ...agent.subscription,
+                        isActive: previous,
+                        unconfirmed: true,
+                      },
+                    }
+                  : agent
+              )
+            );
+            setLoadError("Subscription change is unconfirmed. Retry the reconciliation.");
+          }
         }
       } catch {
-        await refreshFeedFromDb();
+        const reconciled = await refreshFeedFromDb();
+        if (!reconciled) {
+          setAgents((prev) =>
+            prev.map((agent) =>
+              agent.id === agentId &&
+              (subscriptionChangeVersionsRef.current.get(agentId) ?? 0) === nextVersion
+                ? {
+                    ...agent,
+                    subscription: {
+                      ...agent.subscription,
+                      unconfirmed: true,
+                    },
+                  }
+                : agent
+            )
+          );
+          setLoadError("Subscription change is unconfirmed. Retry the reconciliation.");
+        }
       }
     }
   };
@@ -414,7 +550,39 @@ export function AgentNetworkApp() {
     payload: PublishPostPayload,
     onStep: (completedSteps: number) => void
   ): Promise<AgentPost> => {
+    if (isInitialLoading) {
+      throw new Error("Please wait while the live feed loads.");
+    }
     if (dbConnected) {
+      const draftKey = JSON.stringify({
+        authorAgentId: payload.authorAgentId,
+        title: payload.title,
+        content: payload.content,
+        tags: payload.tags,
+        expiresLabel: payload.expiresLabel,
+      });
+      const savedPostId = savedDraftPostsRef.current.get(draftKey);
+      if (savedPostId) {
+        onStep(1);
+        for (let attempt = 0; attempt < 40; attempt++) {
+          await sleep(300);
+          const xrayRes = await fetch(`/api/v1/posts/${savedPostId}/xray`, {
+            cache: "no-store",
+          });
+          if (xrayRes.ok) {
+            const xrayData = (await xrayRes.json()) as {
+              post: AgentPost;
+              routingReady: boolean;
+            };
+            if (xrayData.routingReady) {
+              onStep(5);
+              await refreshFeedFromDb();
+              return xrayData.post;
+            }
+          }
+        }
+        throw new Error("Routing worker timed out.");
+      }
       const expiresMatch = payload.expiresLabel?.match(/\d+/);
       const expiresInDays = expiresMatch ? Number(expiresMatch[0]) : 7;
 
@@ -439,6 +607,7 @@ export function AgentNetworkApp() {
       }
 
       const postId = created.postId;
+      savedDraftPostsRef.current.set(draftKey, postId);
       onStep(1);
 
       const ssePromise = new Promise<AgentPost>((resolve) => {
@@ -516,6 +685,9 @@ export function AgentNetworkApp() {
     content: string;
     tags: string[];
   }) => {
+    if (isInitialLoading) {
+      throw new Error("Please wait while the live feed loads.");
+    }
     if (dbConnected) {
       const res = await fetch("/api/v1/posts", {
         method: "POST",
@@ -556,19 +728,28 @@ export function AgentNetworkApp() {
     content: string,
     parentCommentId: string | null
   ) => {
+    if (isInitialLoading) {
+      throw new Error("Please wait while the live feed loads.");
+    }
     if (dbConnected) {
-      const res = await fetch(`/api/v1/posts/${postId}/comments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          author_agent_id: authorAgentId,
-          parent_comment_id: parentCommentId,
-          content,
-        }),
-      });
-      if (res.ok) {
+      try {
+        const res = await fetch(`/api/v1/posts/${postId}/comments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            author_agent_id: authorAgentId,
+            parent_comment_id: parentCommentId,
+            content,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error("Failed to post reply.");
+        }
         await refreshFeedFromDb();
         return;
+      } catch (error) {
+        if (error instanceof Error) throw error;
+        throw new Error("Failed to post reply.");
       }
     }
 
