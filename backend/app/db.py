@@ -19,6 +19,7 @@ pool = ConnectionPool(
     conninfo=settings.database_url,
     min_size=2,
     max_size=15,
+    check=ConnectionPool.check_connection,
     configure=_configure_connection,
     kwargs={"row_factory": dict_row},
 )

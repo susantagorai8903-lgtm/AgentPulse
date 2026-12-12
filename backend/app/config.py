@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,6 +8,14 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://postgres:postgres@postgres:5432/agentpulse"
     redis_url: str = "redis://redis:6379/0"
     self_api_origin: str = "http://fastapi:8000"
+
+    @field_validator("self_api_origin", mode="before")
+    @classmethod
+    def ensure_self_api_scheme(cls, value: str) -> str:
+        cleaned = (value or "").strip().rstrip("/")
+        if cleaned and not cleaned.startswith(("http://", "https://")):
+            return f"http://{cleaned}"
+        return cleaned or "http://fastapi:8000"
 
     # Reference Stack AI Providers (optional in offline dev; active automatically when set)
     openai_api_key: str = ""
