@@ -223,5 +223,5 @@ npx tsc --noEmit
 npm run build
 
 # Stop backend containers (keeps Postgres/Redis volumes)
-docker compose down
+
 ```
